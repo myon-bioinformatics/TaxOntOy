@@ -7,12 +7,14 @@ ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("taxontoy_fleet_check", ROOT / "vendor/fleet_check.py")
 fleet = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fleet)
-ACCEPTED = {"vendor/fleet_check.py"}  # 🔁 locked destinations; they follow main
 
 
 class VendorLock(unittest.TestCase):
     def test_fleet_check_is_the_accepted_parent_commit(self):
-        fleet.check_lock(ROOT, sources={"vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py")})
+        fleet.check_lock(ROOT, sources={
+            "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
+            "tests/branch_trace.py": ("myon-bioinformatics/OnTautoLogy", "tests/branch_trace.py"),
+        })
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

@@ -9,6 +9,15 @@
       "destination": "vendor/fleet_check.py",
       "blob_sha": "8cffb731ce78c461f602f4da0653178214e1da46",
       "sha256": "47b526dc3d2c09afe121071c429014a9423475dd8e32e1b4bde022e4186c29d1"
+    },
+    {
+      "repository": "myon-bioinformatics/OnTautoLogy",
+      "ref": "main",
+      "commit": "3adc2616655a9cf6dff9e5ccda3e84b42ad9c11c",
+      "source": "tests/branch_trace.py",
+      "destination": "tests/branch_trace.py",
+      "blob_sha": "53f5b03e4a2ada273264c885cb4548a8cc88d0ec",
+      "sha256": "5b23cba5d81097db4a6256c3fe9e2ee6ed6aa11601517b551549c4338d095297"
     }
   ]
 }

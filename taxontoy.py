@@ -1370,7 +1370,10 @@ def build_repo_graph(rows):
         else:
             edges.extend(_pin_edges(row))
     edges.sort(key=lambda edge: json.dumps(edge, ensure_ascii=False, sort_keys=True))
-    names = sorted({edge["source"] for edge in edges} | {edge["target"] for edge in edges})
+    names = sorted(
+        {edge["source"] for edge in edges}
+        | {edge["target"] for edge in edges}
+    )
     provenance = [
         {"commit": row["commit"], "path": row["path"], "repo": row["repo"], "role": row["role"]}
         for row in rows
