@@ -17,13 +17,10 @@ from unittest.mock import patch
 
 import branchcov
 
-branchcov.install()
-
 import onto_path
 from test_taxontoy import (
     ROOT,
     _COVER_DIR,
-    _WRAPPER,
     fixture_graphs,
     minimal_table,
     run,
@@ -68,7 +65,7 @@ def _touch(path, text="marker\n"):
 def _run_script(script, args, *, cwd, env):
     dest = _COVER_DIR / f"{len(list(_COVER_DIR.iterdir()))}.txt"
     return subprocess.run(
-        [sys.executable, "-S", "-c", _WRAPPER, str(script), str(dest), str(ROOT / "tests" / "branchcov.py"), *args],
+        branchcov.command(script, dest, args),
         cwd=cwd,
         capture_output=True,
         text=True,

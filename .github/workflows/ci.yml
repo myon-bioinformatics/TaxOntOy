@@ -43,6 +43,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Test
         run: uv run --no-project python -S -m unittest discover -s tests -v
+      - name: Check CLI branch tracing on intermediate CPython versions
+        if: matrix.python == '3.11'
+        run: |
+          for version in 3.12 3.13 3.14; do
+            uv run --no-project --python "$version" python -S -m unittest discover -s tests -p test_branchcov.py
+          done
       - name: Regenerate coverage and fail on drift
         run: |
           mkdir -p build

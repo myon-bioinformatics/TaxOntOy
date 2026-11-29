@@ -17,9 +17,7 @@ if str(ROOT / "tests") not in sys.path:
 
 import branchcov
 
-# The suite's own line and branch partition traces this process and CLI children.
-# An external coverage.py run sees only the children, because this hook replaces the tracer.
-branchcov.install()
+from branch_trace import blocks, executable_lines, identity, read_trace, static_arcs
 
 import onto_path
 import taxontoy
@@ -32,33 +30,10 @@ def require_onto():
         raise AssertionError(str(error))
 
 
-_WRAPPER = """
-import importlib.util, runpy, sys
-from pathlib import Path
-script, dest, helper = sys.argv[1], sys.argv[2], sys.argv[3]
-spec = importlib.util.spec_from_file_location("branchcov", helper)
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-mod.install()
-sys.path.insert(0, str(Path(script).resolve().parent))
-sys.argv = [script, *sys.argv[4:]]
-status = 0
-try:
-    runpy.run_path(script, run_name="__main__")
-except SystemExit as exc:
-    status = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
-Path(dest).write_text(mod.dump(), encoding="utf-8")
-raise SystemExit(status)
-"""
-
-
 def run(args, *, cwd=None, env=None, input_text=None):
     dest = _COVER_DIR / f"{len(list(_COVER_DIR.iterdir()))}.txt"
     return subprocess.run(
-        [
-            sys.executable, "-S", "-c", _WRAPPER,
-            str(ROOT / "taxontoy.py"), str(dest), str(ROOT / "tests" / "branchcov.py"), *args,
-        ],
+        branchcov.command(ROOT / "taxontoy.py", dest, args),
         cwd=ROOT if cwd is None else cwd,
         input=input_text,
         capture_output=True,
@@ -4176,45 +4151,33 @@ taxontoy._read_pin_audit_from = lambda payload, source: _read_pin_audit_from(tax
 
 class ZLineCoverageTests(unittest.TestCase):
     def test_executed_excluded_and_unexecuted_partition_the_file(self):
-        child_lines = set()
-        child_arcs = set()
-        for path in _COVER_DIR.iterdir():
-            lines, arcs = branchcov.load(path.read_text(encoding="utf-8"))
-            child_lines.update(lines)
-            child_arcs.update(arcs)
-        self.assertTrue(child_lines, "CLI subprocesses did not record executed lines")
-        observed_arcs = branchcov.seen_arcs() | child_arcs
-        for source_path in (ROOT / "taxontoy.py", ROOT / "onto_path.py", ROOT / "conftest.py"):
-            self._partition(source_path, child_lines, observed_arcs)
+        child_lines = {str(ROOT / name): set() for name in branchcov.SOURCES}
+        child_arcs = {path: set() for path in child_lines}
+        for report in _COVER_DIR.iterdir():
+            for path, (lines, arcs) in read_trace(report).items():
+                child_lines[path].update(lines)
+                child_arcs[path].update(arcs)
+        for path in child_lines:
+            self._partition(Path(path), branchcov.trace.lines[path] | child_lines[path],
+                            branchcov.trace.arcs[path] | child_arcs[path])
         guard_source = (ROOT / "taxontoy.py").read_text(encoding="utf-8")
         guard = next(
             number for number, line in enumerate(guard_source.splitlines(), start=1)
             if line.startswith("if __name__")
         )
-        self.assertIn(guard, branchcov.lines_for(child_lines, ROOT / "taxontoy.py"))
-        onto_lines = branchcov.lines_for(child_lines, ROOT / "onto_path.py")
+        self.assertIn(guard, child_lines[str(ROOT / "taxontoy.py")])
+        onto_lines = child_lines[str(ROOT / "onto_path.py")]
         resolve_line = next(
             number for number, line in enumerate((ROOT / "onto_path.py").read_text(encoding="utf-8").splitlines(), start=1)
             if line.startswith("def resolve_root")
         )
         self.assertIn(resolve_line, onto_lines)
 
-    def _partition(self, source_path, child_lines, observed_arcs):
+    def _partition(self, source_path, seen, observed_arcs):
         source = source_path.read_text(encoding="utf-8")
         total = len(source.splitlines())
         code = compile(source, str(source_path), "exec")
-        executable = set()
-
-        def walk(block):
-            for _start, _end, lineno in block.co_lines():
-                if lineno:
-                    executable.add(lineno)
-            for const in block.co_consts:
-                if hasattr(const, "co_lines"):
-                    walk(const)
-
-        walk(code)
-        seen = branchcov.seen_lines(source_path) | branchcov.lines_for(child_lines, source_path)
+        executable = executable_lines(code)
         executed = executable & seen
         excluded = set(range(1, total + 1)) - executable
         unexecuted = executable - seen
@@ -4229,16 +4192,13 @@ class ZLineCoverageTests(unittest.TestCase):
             preview = "\n".join(f"{number}: {lines[number - 1]}" for number in sorted(unexecuted))
             self.fail(f"{label} unexecuted statements {len(unexecuted)}\n{preview}")
 
-        static = branchcov.static_branches(source_path)
-        branch_total = sum(len(arcs) for arcs in static.values())
-        branch_executed = 0
-        branch_unexecuted = []
-        for key, arcs in static.items():
-            for src, dst in arcs:
-                if (key, src, dst) in observed_arcs:
-                    branch_executed += 1
-                else:
-                    branch_unexecuted.append((key, src, dst))
+        all_blocks = list(blocks(code))
+        by_id = {identity(block): block for block in all_blocks}
+        self.assertEqual(len(by_id), len(all_blocks), "ambiguous code identity")
+        expected = static_arcs(code)
+        branch_total = len(expected)
+        branch_executed = len(expected & observed_arcs)
+        branch_unexecuted = sorted(expected - observed_arcs)
         branch_excluded = 0
         self.assertEqual(branch_executed + branch_excluded + len(branch_unexecuted), branch_total)
         sys.stderr.write(
@@ -4246,8 +4206,13 @@ class ZLineCoverageTests(unittest.TestCase):
             f"unexecuted={len(branch_unexecuted)} total={branch_total}\n"
         )
         if branch_unexecuted:
+            def location(key, offset):
+                return next((line for start, end, line in by_id[key].co_lines()
+                             if start <= offset < end), None)
+
             preview = "\n".join(
-                branchcov.explain(source_path, key, src, dst) for key, src, dst in branch_unexecuted
+                f"{key} lines {location(key, src)}->{location(key, dst)} ({src}->{dst})"
+                for key, src, dst in branch_unexecuted
             )
             self.fail(f"{label} unexecuted branches {len(branch_unexecuted)}\n{preview}")
 
