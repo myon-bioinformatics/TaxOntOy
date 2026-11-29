@@ -132,7 +132,7 @@ jobs:
           diff -u coverage.json "$RUNNER_TEMP/inferred-coverage.json"
           uv run --no-project python -S -m unittest discover -s tests -q
 
-  # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
+  # 🔁 Check upstream updates before the scheduled job pushes them to main.
   follow-main:
     if: github.event_name == 'schedule'
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-follow-main.yml@main
@@ -141,6 +141,10 @@ jobs:
     with:
       node-version: "26"
       check: |
-        git clone -q --depth 1 https://github.com/myon-bioinformatics/ONTO ONTO
-        git clone -q --depth 1 https://github.com/myon-bioinformatics/OnTautoLogy otl
-        ONTO_ROOT="$PWD/ONTO" uv run --no-project python -S -m unittest discover -s tests -q
+        dependencies=$(mktemp -d "${RUNNER_TEMP}/taxontoy-check.XXXXXX")
+        trap 'rm -rf -- "$dependencies"' EXIT
+        git clone -q --depth 1 https://github.com/myon-bioinformatics/ONTO "$dependencies/ONTO"
+        ONTO_ROOT="$dependencies/ONTO" uv run --no-project python -S -m unittest discover -s tests -q
+        for version in 3.12 3.13 3.14; do
+          uv run --no-project --python "$version" python -S -m unittest discover -s tests -p test_branchcov.py
+        done
