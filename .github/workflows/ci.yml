@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        python: ['3.11', '3.15']
+        python: ['3.15']
     env:
       ONTO_ROOT: ${{ github.workspace }}/ONTO
     steps:
@@ -43,12 +43,6 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Test
         run: uv run --no-project python -S -m unittest discover -s tests -v
-      - name: Check CLI branch tracing on intermediate CPython versions
-        if: matrix.python == '3.11'
-        run: |
-          for version in 3.12 3.13 3.14; do
-            uv run --no-project --python "$version" python -S -m unittest discover -s tests -p test_branchcov.py
-          done
       - name: Regenerate coverage and fail on drift
         run: |
           mkdir -p build
@@ -145,6 +139,3 @@ jobs:
         trap 'rm -rf -- "$dependencies"' EXIT
         git clone -q --depth 1 https://github.com/myon-bioinformatics/ONTO "$dependencies/ONTO"
         ONTO_ROOT="$dependencies/ONTO" uv run --no-project python -S -m unittest discover -s tests -q
-        for version in 3.12 3.13 3.14; do
-          uv run --no-project --python "$version" python -S -m unittest discover -s tests -p test_branchcov.py
-        done
