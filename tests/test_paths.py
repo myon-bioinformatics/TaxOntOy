@@ -51,7 +51,7 @@ def load_path_mutant(old, new):
         raise AssertionError(f"mutant anchor count {source.count(old)} for {old!r}")
     spec = importlib.util.spec_from_loader("onto_path_mutant", loader=None)
     module = importlib.util.module_from_spec(spec)
-    filename = str(Path(tempfile.mkdtemp(prefix="onto-mutant-")) / "onto_path_mutant.py")
+    filename = "<onto_path_mutant>"
     exec(compile(source.replace(old, new, 1), filename, "exec"), module.__dict__)
     return module
 

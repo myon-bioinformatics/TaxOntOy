@@ -1,4 +1,5 @@
 """CLI tests for taxontoy. ONTO is ONTO_ROOT or a sibling checkout."""
+import atexit
 import hashlib
 import json
 import os
@@ -7,11 +8,14 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = ROOT / "otl-relations.json"
-_COVER_DIR = Path(tempfile.mkdtemp(prefix="taxontoy-lines-"))
+_coverage_workspace = tempfile.TemporaryDirectory(prefix="taxontoy-lines-")
+atexit.register(_coverage_workspace.cleanup)
+_COVER_DIR = Path(_coverage_workspace.name)
 if str(ROOT / "tests") not in sys.path:
     sys.path.insert(0, str(ROOT / "tests"))
 
@@ -1955,8 +1959,8 @@ class MutationTests(unittest.TestCase):
                 self.assertEqual(source.count(old), 1, old)
                 mutated = source.replace(old, new, 1)
                 try:
-                    module = _load_mutant(mutated)
-                    found = _ranking_snapshot(module, graph_path, table_path)
+                    with _load_mutant(mutated) as module:
+                        found = _ranking_snapshot(module, graph_path, table_path)
                 except Exception:
                     killed.append(old)
                     continue
@@ -2005,16 +2009,17 @@ def _ranking_snapshot(module, graph_path, table_path):
     }
 
 
+@contextmanager
 def _load_mutant(text):
     import importlib.util
 
-    directory = Path(tempfile.mkdtemp(prefix="taxontoy-mutant-"))
-    path = directory / "mutant_rank.py"
-    path.write_text(text, encoding="utf-8")
-    spec = importlib.util.spec_from_file_location(f"mutant_rank_{directory.name}", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    with tempfile.TemporaryDirectory(prefix="taxontoy-mutant-") as directory:
+        path = Path(directory) / "mutant_rank.py"
+        path.write_text(text, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location(f"mutant_rank_{path.parent.name}", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        yield module
 
 
 _SHA_A = "a" * 40
@@ -3026,8 +3031,8 @@ class RepoMutationTests(unittest.TestCase):
         for old, new in mutations:
             self.assertEqual(source.count(old), 1, old)
             try:
-                module = _load_mutant(source.replace(old, new, 1))
-                found = _repo_snapshot(module, manifest, table, graph)
+                with _load_mutant(source.replace(old, new, 1)) as module:
+                    found = _repo_snapshot(module, manifest, table, graph)
             except Exception:
                 killed.append(old)
                 continue
@@ -3592,7 +3597,7 @@ class RelationV3Tests(unittest.TestCase):
         }
         too_pins, too_skipped = taxontoy._workflow_pin_records(table, edges)
         self.assertEqual(too_skipped, 3)
-        audit_pins, audit_skipped = taxontoy._read_pin_audit_from(audit, "example/app")
+        audit_pins, audit_skipped = _read_pin_audit_from(taxontoy, audit, "example/app")
         self.assertEqual(audit_skipped, 1)
         diff = taxontoy.reconcile_pins(too_pins, audit_pins)
         self.assertEqual(diff["same"], [{
@@ -4046,8 +4051,8 @@ class RelationV3Tests(unittest.TestCase):
         for old, new in mutations:
             self.assertEqual(source.count(old), 1, old)
             try:
-                module = _load_mutant(source.replace(old, new, 1))
-                found = _v3_snapshot(module)
+                with _load_mutant(source.replace(old, new, 1)) as module:
+                    found = _v3_snapshot(module)
             except Exception:
                 killed.append(old)
                 continue
@@ -4060,11 +4065,10 @@ class RelationV3Tests(unittest.TestCase):
 
 
 def _read_pin_audit_from(module, payload, source):
-    import tempfile as _tempfile
-    directory = Path(_tempfile.mkdtemp(prefix="pin-audit-"))
-    path = directory / "audit.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    return module._read_pin_audit(path, source)
+    with tempfile.TemporaryDirectory(prefix="pin-audit-") as directory:
+        path = Path(directory) / "audit.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        return module._read_pin_audit(path, source)
 
 
 def _v3_snapshot(module):
@@ -4143,10 +4147,6 @@ def _v3_snapshot(module):
             1,
         ),
     }
-
-
-# The helper used by RelationV3Tests is the module function; tests call it through taxontoy.
-taxontoy._read_pin_audit_from = lambda payload, source: _read_pin_audit_from(taxontoy, payload, source)
 
 
 class ZLineCoverageTests(unittest.TestCase):
