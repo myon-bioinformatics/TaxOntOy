@@ -400,8 +400,7 @@ class CliResolutionTests(unittest.TestCase):
             result = run(["validate", "--json"], cwd=tmp, env=_cleared_env())
         self.assertEqual(result.returncode, 0, result.stderr)
         recorded = json.loads(result.stdout)["inputs"][0]["path"]
-        self.assertTrue(recorded.endswith("otl-relations.json"))
-        self.assertTrue(Path(recorded).is_absolute())
+        self.assertEqual(Path(recorded), ROOT / "otl-relations.json")
 
     def test_short_command_infers_a_sibling_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -422,7 +421,7 @@ class CliResolutionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         body = json.loads(result.stdout)
         self.assertTrue(body["ok"])
-        self.assertTrue(body["onto"]["path"].endswith("ONTO/knowledgegraph.py"))
+        self.assertEqual((project / body["onto"]["path"]).resolve(), (onto / MARKER).resolve())
         self.assertTrue(any(item["path"] == "table.json" for item in body["inputs"]))
 
     def test_relative_onto_root_is_recorded_relative_to_the_working_directory(self):

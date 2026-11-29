@@ -670,7 +670,7 @@ class CoveragePathTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
         self.assertTrue(payload["ok"])
-        self.assertTrue(payload["onto"]["path"].endswith("knowledgegraph.py"))
+        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "knowledgegraph.py")
 
     def test_validate_ignores_a_missing_onto_and_old_env_vars(self):
         env = os.environ.copy()
@@ -718,7 +718,7 @@ class CoveragePathTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
         self.assertTrue(payload["ok"])
-        self.assertTrue(payload["onto"]["path"].endswith("knowledgegraph.py"))
+        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "knowledgegraph.py")
 
     def test_coverage_rejects_a_broken_table(self):
         data = minimal_table()
