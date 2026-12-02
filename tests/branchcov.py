@@ -7,15 +7,17 @@ from pathlib import Path
 from branch_trace import BranchTrace
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("taxontoy.py", "onto_path.py", "conftest.py")
+SOURCES = ("taxontoy.py", "taxlib/onto_path.py", "conftest.py")
 
 
 def collector(root):
+    root = Path(root).resolve()
     targets = [root / name for name in SOURCES if (root / name).is_file()]
     if root != ROOT:
         for target in targets:
-            if target.read_bytes() != (ROOT / target.name).read_bytes():
-                raise ValueError(f"cannot credit a modified copy of {target.name}")
+            rel = target.relative_to(root)
+            if target.read_bytes() != (ROOT / rel).read_bytes():
+                raise ValueError(f"cannot credit a modified copy of {rel.as_posix()}")
     return BranchTrace(targets)
 
 
@@ -34,7 +36,7 @@ if __name__ == "__main__":
         runpy.run_path(script, run_name="__main__")
     finally:
         trace.stop()
-        report = {str(ROOT / Path(path).name): (sorted(lines), sorted(trace.arcs[path]))
+        report = {str(ROOT / Path(path).relative_to(root)): (sorted(lines), sorted(trace.arcs[path]))
                   for path, lines in trace.lines.items()}
         Path(dest).write_text(json.dumps(report), encoding="utf-8")
 else:

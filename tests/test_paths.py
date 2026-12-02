@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import branchcov
 
-import onto_path
+from taxlib import onto_path
 from test_taxontoy import (
     ROOT,
     _COVER_DIR,
@@ -45,7 +45,7 @@ def _cleared_roots():
 
 
 def load_path_mutant(old, new):
-    """Execute a one-site edit of the real onto_path.py source."""
+    """Execute a one-site edit of the real taxlib/onto_path.py source."""
     source = Path(onto_path.__file__).read_text(encoding="utf-8")
     if source.count(old) != 1:
         raise AssertionError(f"mutant anchor count {source.count(old)} for {old!r}")
@@ -96,7 +96,8 @@ class LayoutTests(unittest.TestCase):
                 self.assertEqual(onto_path.resolve_root("ONTO", anchor=script), onto.resolve())
                 self.assertEqual(onto_path.resolve_root("ONTO", anchor=project), onto.resolve())
                 self.assertEqual(onto_path.marker_file("ONTO", anchor=script), (onto / MARKER).resolve())
-        self.assertEqual(onto_path._anchor_dir(None), Path(onto_path.__file__).resolve().parent)
+        self.assertEqual(onto_path._anchor_dir(None), Path(onto_path.__file__).resolve().parent.parent)
+        self.assertEqual(onto_path._anchor_dir(None), ROOT)
         with self.assertRaises(onto_path.RootError) as raised:
             onto_path.resolve_root("missing-checkout", anchor=ROOT)
         self.assertIn("未知の checkout 名", str(raised.exception))
@@ -411,7 +412,7 @@ class CliResolutionTests(unittest.TestCase):
             onto.mkdir()
             (onto / MARKER).write_text(STUB, encoding="utf-8")
             shutil.copy(ROOT / "taxontoy.py", project / "taxontoy.py")
-            shutil.copy(ROOT / "onto_path.py", project / "onto_path.py")
+            shutil.copytree(ROOT / "taxlib", project / "taxlib", ignore=shutil.ignore_patterns("__pycache__"))
             table = write_json(project, "table.json", minimal_table())
             args = ["coverage", "table.json", "--format", "json"]
             for wave, payload in fixture_graphs().items():
