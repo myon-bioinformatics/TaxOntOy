@@ -13,4 +13,5 @@ license = {file = "LICENSE"}
 taxontoy = "taxontoy:main"
 
 [tool.setuptools]
-py-modules = ["taxontoy", "onto_path"]
+py-modules = ["taxontoy"]
+packages = ["taxlib"]

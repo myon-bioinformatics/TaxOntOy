@@ -62,7 +62,7 @@ def _spec(name):
 
 def _anchor_dir(anchor):
     if anchor is None:
-        anchor = Path(__file__)
+        return Path(__file__).resolve().parent.parent
     here = Path(anchor).expanduser().resolve()
     if here.is_file():
         return here.parent

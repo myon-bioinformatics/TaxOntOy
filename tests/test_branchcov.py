@@ -12,13 +12,14 @@ from branch_trace import read_trace, static_arcs
 class CopiedTraceTests(unittest.TestCase):
     def test_only_unmodified_copies_can_contribute(self):
         with tempfile.TemporaryDirectory() as folder:
-            dest = Path(folder, "onto_path.py")
-            shutil.copyfile(branchcov.ROOT / dest.name, dest)
-            trace = branchcov.collector(dest.parent)
+            dest = Path(folder, "taxlib", "onto_path.py")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(branchcov.ROOT / "taxlib" / "onto_path.py", dest)
+            trace = branchcov.collector(Path(folder))
             self.assertIn(str(dest), trace.lines)
             dest.write_text("pass\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "modified copy"):
-                branchcov.collector(dest.parent)
+                branchcov.collector(Path(folder))
 
     def test_both_outcomes_in_fresh_cli_process(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -26,13 +27,16 @@ class CopiedTraceTests(unittest.TestCase):
             report = Path(folder, "trace.json")
             script.write_text(
                 "from pathlib import Path\n"
-                "import onto_path\n"
+                "from taxlib import onto_path\n"
                 "onto_path._dir_if_marked(Path(__file__).parent, 'missing')\n"
                 "onto_path._dir_if_marked(Path(__file__).parent, 'probe.py')\n",
                 encoding="utf-8",
             )
-            source = branchcov.ROOT / "onto_path.py"
-            shutil.copyfile(source, script.parent / source.name)
+            pkg = Path(folder, "taxlib")
+            pkg.mkdir()
+            shutil.copyfile(branchcov.ROOT / "taxlib" / "__init__.py", pkg / "__init__.py")
+            source = branchcov.ROOT / "taxlib" / "onto_path.py"
+            shutil.copyfile(source, pkg / source.name)
             subprocess.run(branchcov.command(script, report, []), check=True)
             _, seen = read_trace(report)[str(source)]
             code = compile(source.read_text(encoding="utf-8"), str(source), "exec")
