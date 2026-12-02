@@ -47,7 +47,14 @@ jobs:
       - name: Test
         run: uv run --no-project python -S -m unittest discover -s tests -v
       - name: Regenerate coverage and fail on drift
-        run: |
+        # ✍️ shared with follow-main's after (AFTER is set there): the rebuilt reports replace the committed ones instead of failing
+        run: &rebuild |
+          same() { if [[ -n "${AFTER:-}" ]]; then cp "$2" "$1"; else diff -u "$1" "$2"; fi; }
+          for pin in "ONTO ONTO" "otl OnTautoLogy"; do
+            set -- $pin
+            [[ -d "$1" ]] || git clone -q --depth 1 "https://github.com/myon-bioinformatics/$2" "$1"
+          done
+          export ONTO_ROOT="${ONTO_ROOT:-$PWD/ONTO}"
           mkdir -p build
           cat > "$RUNNER_TEMP/canonicalize_graphs.py" << 'PY'
           import json
@@ -83,29 +90,30 @@ jobs:
             --graph cases=build/cases.json \
             --format json \
             --output build/coverage.json
-          diff -u coverage.json build/coverage.json
+          same coverage.json build/coverage.json
           uv run --no-project python -S taxontoy.py candidates \
             --graph audit=build/audit.json \
             --graph concepts=build/concepts.json \
             --graph cases=build/cases.json \
             --format json \
             --output build/candidates.json
-          diff -u candidates.json build/candidates.json
+          same candidates.json build/candidates.json
           uv run --no-project python -S taxontoy.py graph \
             --format json \
             --output build/repos-graph.json
-          diff -u fixtures/repos/graph.json build/repos-graph.json
+          same fixtures/repos/graph.json build/repos-graph.json
           uv run --no-project python -S taxontoy.py properties \
             --format json \
             --output build/repos-properties.json
-          diff -u repos-properties.json build/repos-properties.json
+          same repos-properties.json build/repos-properties.json
           for profile in audit concepts cases; do
             uv run --no-project python -S taxontoy.py rank-unclassified "build/${profile}.json" \
               --profile "$profile" \
               --format json \
               --output "build/ranking-${profile}.json"
-            diff -u "ranking-${profile}.json" "build/ranking-${profile}.json"
+            same "ranking-${profile}.json" "build/ranking-${profile}.json"
           done
+          if [[ -n "${AFTER:-}" ]]; then rm -rf ONTO otl build; fi
       - name: Inference finds ONTO with no env vars
         run: |
           set -euo pipefail
@@ -137,6 +145,7 @@ jobs:
       contents: write
     with:
       node-version: "26"
+      after: *rebuild  # 🔁 ONTO's main moved: the reports that carry its digest follow
       check: |
         dependencies=$(mktemp -d "${RUNNER_TEMP}/taxontoy-check.XXXXXX")
         trap 'rm -rf -- "$dependencies"' EXIT
