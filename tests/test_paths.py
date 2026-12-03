@@ -6,7 +6,6 @@ import importlib.util
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import types
@@ -64,13 +63,8 @@ def _touch(path, text="marker\n"):
 
 def _run_script(script, args, *, cwd, env):
     dest = _COVER_DIR / f"{len(list(_COVER_DIR.iterdir()))}.txt"
-    return subprocess.run(
-        branchcov.command(script, dest, args),
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        env=env,
+    return branchcov.run_command(
+        branchcov.command(script, dest, args), cwd=cwd, encoding="utf-8", env=env,
     )
 
 

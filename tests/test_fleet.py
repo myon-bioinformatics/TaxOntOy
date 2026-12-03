@@ -13,6 +13,8 @@ class VendorLock(unittest.TestCase):
     def test_fleet_check_is_the_accepted_parent_commit(self):
         fleet.check_lock(ROOT, sources={
             "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
+            "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
+            "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
             "tests/branch_trace.py": ("myon-bioinformatics/OnTautoLogy", "tests/branch_trace.py"),
         })
 

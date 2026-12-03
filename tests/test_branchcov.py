@@ -1,5 +1,4 @@
 """Regressions for crediting CLI traces from copied checkouts."""
-import subprocess
 import shutil
 import tempfile
 import unittest
@@ -37,7 +36,8 @@ class CopiedTraceTests(unittest.TestCase):
             shutil.copyfile(branchcov.ROOT / "taxolib" / "__init__.py", pkg / "__init__.py")
             source = branchcov.ROOT / "taxolib" / "onto_path.py"
             shutil.copyfile(source, pkg / source.name)
-            subprocess.run(branchcov.command(script, report, []), check=True)
+            result = branchcov.run_command(branchcov.command(script, report, []))
+            self.assertEqual(result.returncode, 0, result.stderr)
             _, seen = read_trace(report)[str(source)]
             code = compile(source.read_text(encoding="utf-8"), str(source), "exec")
             expected = {arc for arc in static_arcs(code) if arc[0].endswith(":_dir_if_marked")}
