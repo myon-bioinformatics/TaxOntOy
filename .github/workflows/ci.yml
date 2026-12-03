@@ -81,7 +81,7 @@ jobs:
               return json.loads(result.stdout)
 
           sys.path.insert(0, "otl")
-          canonical(capture([sys.executable, "-S", "otl/gh_audit/gh_audit.py", "audit", "otl/examples/audit-20261114.json"]), "build/audit.json")
+          canonical(capture([sys.executable, "-S", "otl/tautolib/gh_audit.py", "audit", "otl/examples/audit-20261114.json"]), "build/audit.json")
           from ontautology import concept_edges
           corpus = json.loads(Path("otl/examples/concepts-20261115.json").read_text(encoding="utf-8"))
           canonical(concept_edges(corpus), "build/concepts.json")

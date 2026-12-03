@@ -58,3 +58,13 @@ class SharedJUnitHandoffTests(unittest.TestCase):
                          "reusable-junit-identity.yml@main", "contents: read", "actions: read"):
             self.assertIn(expected, collector)
         self.assertNotIn(": write", collector)
+
+
+class RegenerationContractTests(unittest.TestCase):
+    def test_regenerate_uses_current_audit_module_and_keeps_byte_comparison(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn('"otl/tautolib/gh_audit.py", "audit"', workflow)
+        self.assertNotIn('"otl/gh_audit/gh_audit.py"', workflow)
+        self.assertIn("diff -u \"$1\" \"$2\"", workflow)
+        self.assertIn("same coverage.json build/coverage.json", workflow)
+        self.assertIn("after: *rebuild", workflow)
