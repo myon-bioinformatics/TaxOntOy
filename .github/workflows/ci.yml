@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Compare Python 3.15 and 3.12 results
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@3436156b038bbd611d3f21332a7273b470968e87
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
           candidate-versions: "3.12"
           case: >-
@@ -68,95 +68,9 @@ jobs:
         if: ${{ !cancelled() && (steps.stdlib.outcome == 'success' || steps.stdlib.outcome == 'failure') }}
         run: uv run --no-project --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" --with pytest==9.1.1 python -m pytest -q tests --junitxml=reports/junit.xml
       - name: Regenerate coverage and fail on drift
-        # ✍️ shared with follow-main's after (AFTER is set there): the rebuilt reports replace the committed ones instead of failing
-        run: &rebuild |
-          same() { if [[ -n "${AFTER:-}" ]]; then cp "$2" "$1"; else diff -u "$1" "$2"; fi; }
-          for pin in "ONTO ONTO" "otl OnTautoLogy"; do
-            set -- $pin
-            [[ -d "$1" ]] || git clone -q --depth 1 "https://github.com/myon-bioinformatics/$2" "$1"
-          done
-          export ONTO_ROOT="${ONTO_ROOT:-$PWD/ONTO}"
-          mkdir -p build
-          cat > "$RUNNER_TEMP/canonicalize_graphs.py" << 'PY'
-          import json
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          def canonical(payload, destination):
-              if isinstance(payload.get("edges"), list):
-                  payload["edges"] = sorted(payload["edges"], key=lambda edge: json.dumps(edge, ensure_ascii=False, sort_keys=True))
-              if isinstance(payload.get("nodes"), list):
-                  payload["nodes"] = sorted(payload["nodes"], key=lambda node: json.dumps(node, ensure_ascii=False, sort_keys=True))
-              Path(destination).write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-
-          def capture(args):
-              result = subprocess.run(args, capture_output=True)
-              if result.returncode not in (0, 2):
-                  sys.stderr.buffer.write(result.stderr)
-                  raise SystemExit(result.returncode)
-              return json.loads(result.stdout)
-
-          sys.path.insert(0, "otl")
-          canonical(capture([sys.executable, "-S", "otl/tautolib/gh_audit.py", "audit", "otl/examples/audit-20261114.json"]), "build/audit.json")
-          from ontautology import concept_edges
-          corpus = json.loads(Path("otl/examples/concepts-20261115.json").read_text(encoding="utf-8"))
-          canonical(concept_edges(corpus), "build/concepts.json")
-          canonical(capture([sys.executable, "-S", "otl/tools/tautology.py", "cases", "otl/examples/concepts-20261115.json", "--graph"]), "build/cases.json")
-          PY
-          uv run --no-project python -S "$RUNNER_TEMP/canonicalize_graphs.py"
-          uv run --no-project python -S taxontoy.py coverage \
-            --graph audit=build/audit.json \
-            --graph concepts=build/concepts.json \
-            --graph cases=build/cases.json \
-            --format json \
-            --output build/coverage.json
-          same coverage.json build/coverage.json
-          uv run --no-project python -S taxontoy.py candidates \
-            --graph audit=build/audit.json \
-            --graph concepts=build/concepts.json \
-            --graph cases=build/cases.json \
-            --format json \
-            --output build/candidates.json
-          same candidates.json build/candidates.json
-          uv run --no-project python -S taxontoy.py graph \
-            --format json \
-            --output build/repos-graph.json
-          same fixtures/repos/graph.json build/repos-graph.json
-          uv run --no-project python -S taxontoy.py properties \
-            --format json \
-            --output build/repos-properties.json
-          same repos-properties.json build/repos-properties.json
-          for profile in audit concepts cases; do
-            uv run --no-project python -S taxontoy.py rank-unclassified "build/${profile}.json" \
-              --profile "$profile" \
-              --format json \
-              --output "build/ranking-${profile}.json"
-            same "ranking-${profile}.json" "build/ranking-${profile}.json"
-          done
-          if [[ -n "${AFTER:-}" ]]; then rm -rf ONTO otl build; fi
+        run: uv run --no-project python -S scripts/ci_checks.py regenerate
       - name: Inference finds ONTO with no env vars
-        run: |
-          set -euo pipefail
-          unset ONTO_ROOT ONTO_CHECKOUT TAXONTOY_TABLE TAXONTOY_GRAPH TAXONTOY_MANIFEST TAXONTOY_PIN_AUDIT TAXONTOY_REPO PYTHONPATH
-          uv run --no-project python -S taxontoy.py validate --format json > "$RUNNER_TEMP/inferred-validate.json"
-          uv run --no-project python -S - "$RUNNER_TEMP/inferred-validate.json" <<'PY'
-          import json
-          import sys
-          from pathlib import Path
-          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-          assert report["ok"] is True
-          assert report["inputs"] == [{"path": "otl-relations.json", "sha256": report["inputs"][0]["sha256"]}]
-          assert report["command"] == "validate"
-          PY
-          uv run --no-project python -S taxontoy.py coverage \
-            --graph audit=build/audit.json \
-            --graph concepts=build/concepts.json \
-            --graph cases=build/cases.json \
-            --format json \
-            --output "$RUNNER_TEMP/inferred-coverage.json"
-          diff -u coverage.json "$RUNNER_TEMP/inferred-coverage.json"
-          uv run --no-project python -S -m unittest discover -s tests -q
+        run: uv run --no-project python -S scripts/ci_checks.py inference
 
       - name: Preserve raw JUnit (including failed tests)
         if: ${{ !cancelled() }}
@@ -167,8 +81,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  actionlint:
+    permissions:
+      contents: read
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
+    with:
+      enforce-rfp: true
+
   failure-identity:
-    needs: [test, python-result-parity]
+    needs: [test, actionlint, python-result-parity]
     if: ${{ !cancelled() }}
     permissions:
       contents: read
@@ -189,9 +110,5 @@ jobs:
       contents: write
     with:
       node-version: "26"
-      after: *rebuild  # 🔁 ONTO's main moved: the reports that carry its digest follow
-      check: |
-        dependencies=$(mktemp -d "${RUNNER_TEMP}/taxontoy-check.XXXXXX")
-        trap 'rm -rf -- "$dependencies"' EXIT
-        git clone -q --depth 1 https://github.com/myon-bioinformatics/ONTO "$dependencies/ONTO"
-        ONTO_ROOT="$dependencies/ONTO" uv run --no-project python -S -m unittest discover -s tests -q
+      after: uv run --no-project python -S scripts/ci_checks.py regenerate --update
+      check: uv run --no-project python -S scripts/ci_checks.py follow-main-check

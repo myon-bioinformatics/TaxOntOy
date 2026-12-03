@@ -55,9 +55,12 @@ class SharedJUnitHandoffTests(unittest.TestCase):
         parity = fleet.workflow_job(ROOT, "python-result-parity")
         self.assertIn("github.event_name == 'pull_request' || github.event_name == 'push'", parity)
         self.assertIn('candidate-versions: "3.12"', parity)
-        self.assertIn("compare-python-results@3436156b038bbd611d3f21332a7273b470968e87", parity)
+        self.assertIn("compare-python-results@main", parity)
+        lint = fleet.workflow_job(ROOT, "actionlint")
+        self.assertIn("reusable-actionlint.yml@main", lint)
+        self.assertIn("enforce-rfp: true", lint)
         collector = fleet.workflow_job(ROOT, "failure-identity")
-        for expected in ("needs: [test, python-result-parity]", "if: ${{ !cancelled() }}",
+        for expected in ("needs: [test, actionlint, python-result-parity]", "if: ${{ !cancelled() }}",
                          "producer-failed: ${{ contains(needs.*.result, 'failure') }}",
                          "commit-sha: ${{ github.sha }}", "junit-py3.x/junit.xml",
                          "reusable-junit-identity.yml@main", "contents: read", "actions: read"):
@@ -68,8 +71,31 @@ class SharedJUnitHandoffTests(unittest.TestCase):
 class RegenerationContractTests(unittest.TestCase):
     def test_regenerate_uses_current_audit_module_and_keeps_byte_comparison(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        self.assertIn('"otl/tautolib/gh_audit.py", "audit"', workflow)
-        self.assertNotIn('"otl/gh_audit/gh_audit.py"', workflow)
-        self.assertIn("diff -u \"$1\" \"$2\"", workflow)
-        self.assertIn("same coverage.json build/coverage.json", workflow)
-        self.assertIn("after: *rebuild", workflow)
+        self.assertIn("uv run --no-project python -S scripts/ci_checks.py regenerate", workflow)
+        self.assertIn("uv run --no-project python -S scripts/ci_checks.py inference", workflow)
+        self.assertIn("after: uv run --no-project python -S scripts/ci_checks.py regenerate --update", workflow)
+        self.assertIn("check: uv run --no-project python -S scripts/ci_checks.py follow-main-check", workflow)
+        script = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
+        self.assertIn('"tautolib/gh_audit.py"), "audit"', script)
+        self.assertNotIn("gh_audit/gh_audit.py", script)
+        self.assertIn("unified_diff", script)
+        self.assertIn('root / "coverage.json"', script)
+
+    def test_compare_or_update_fails_on_drift_and_updates_when_enabled(self):
+        import tempfile
+        spec = importlib.util.spec_from_file_location("taxontoy_ci_checks", ROOT / "scripts/ci_checks.py")
+        ci_checks = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ci_checks)
+        with tempfile.TemporaryDirectory() as tmp:
+            committed = Path(tmp) / "committed.json"
+            generated = Path(tmp) / "generated.json"
+            committed.write_text('{"a": 1}\n', encoding="utf-8")
+            generated.write_text('{"a": 1}\n', encoding="utf-8")
+            ci_checks._compare_or_update(committed, generated, update=False)
+            generated.write_text('{"a": 2}\n', encoding="utf-8")
+            with self.assertRaises(SystemExit) as cm:
+                ci_checks._compare_or_update(committed, generated, update=False)
+            self.assertEqual(cm.exception.code, 1)
+            ci_checks._compare_or_update(committed, generated, update=True)
+            self.assertEqual(committed.read_text(encoding="utf-8"), '{"a": 2}\n')
+
