@@ -45,7 +45,11 @@ jobs:
           version: latest
           python-version: ${{ matrix.python == '3.x' && '3' || matrix.python }}
       - name: Test
+        id: stdlib
         run: uv run --no-project python -S -m unittest discover -s tests -v
+      - name: Publish native JUnit from the test suite
+        if: ${{ !cancelled() && (steps.stdlib.outcome == 'success' || steps.stdlib.outcome == 'failure') }}
+        run: uv run --no-project --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" --with pytest==9.1.1 python -m pytest -q tests --junitxml=reports/junit.xml
       - name: Regenerate coverage and fail on drift
         # ✍️ shared with follow-main's after (AFTER is set there): the rebuilt reports replace the committed ones instead of failing
         run: &rebuild |
@@ -136,6 +140,29 @@ jobs:
             --output "$RUNNER_TEMP/inferred-coverage.json"
           diff -u coverage.json "$RUNNER_TEMP/inferred-coverage.json"
           uv run --no-project python -S -m unittest discover -s tests -q
+
+      - name: Preserve raw JUnit (including failed tests)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-py${{ matrix.python }}
+          path: reports/junit.xml
+          if-no-files-found: error
+          retention-days: 14
+
+  failure-identity:
+    needs: test
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
+    with:
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
+      commit-sha: ${{ github.sha }}
+      expected-reports: '["junit-py3.x/junit.xml"]'
+      artifact-pattern: "junit-py*"
+      output-artifact: failure-identity
 
   # 🔁 Check upstream updates before the scheduled job pushes them to main.
   follow-main:
