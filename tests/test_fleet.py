@@ -38,3 +38,33 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
         # CI checks out ONTO and OnTautoLogy (as otl/) under the workspace (ci.yml); they are not this repo's sources
         self.assertEqual(fleet.check_no_vendor_package_imports(ROOT, skip=('ONTO', 'otl')), [])
+
+
+class SharedJUnitHandoffTests(unittest.TestCase):
+    def test_native_junit_preserves_stdlib_gate_and_failure_handoff(self):
+        job = fleet.workflow_job(ROOT, "test")
+        for expected in ("id: stdlib", "uv run --no-project python -S -m unittest discover -s tests -v",
+                         "if: ${{ !cancelled() && (steps.stdlib.outcome == 'success' || steps.stdlib.outcome == 'failure') }}", "uv run --no-project --python \"${{ matrix.python == '3.x' && '3' || matrix.python }}\" --with pytest==9.1.1 python -m pytest -q tests --junitxml=reports/junit.xml"):
+            self.assertIn(expected, job)
+        self.assertNotIn("continue-on-error: true", job)
+        upload = job.split("name: Preserve raw JUnit (including failed tests)", 1)[1]
+        for expected in ("if: ${{ !cancelled() }}", "name: junit-py${{ matrix.python }}",
+                         "path: reports/junit.xml", "if-no-files-found: error", "retention-days: 14"):
+            self.assertIn(expected, upload)
+        collector = fleet.workflow_job(ROOT, "failure-identity")
+        for expected in ("needs: test", "if: ${{ !cancelled() }}",
+                         "producer-failed: ${{ contains(needs.*.result, 'failure') }}",
+                         "commit-sha: ${{ github.sha }}", "junit-py3.x/junit.xml",
+                         "reusable-junit-identity.yml@main", "contents: read", "actions: read"):
+            self.assertIn(expected, collector)
+        self.assertNotIn(": write", collector)
+
+
+class RegenerationContractTests(unittest.TestCase):
+    def test_regenerate_uses_current_audit_module_and_keeps_byte_comparison(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn('"otl/tautolib/gh_audit.py", "audit"', workflow)
+        self.assertNotIn('"otl/gh_audit/gh_audit.py"', workflow)
+        self.assertIn("diff -u \"$1\" \"$2\"", workflow)
+        self.assertIn("same coverage.json build/coverage.json", workflow)
+        self.assertIn("after: *rebuild", workflow)
