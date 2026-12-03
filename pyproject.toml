@@ -14,4 +14,4 @@ taxontoy = "taxontoy:main"
 
 [tool.setuptools]
 py-modules = ["taxontoy"]
-packages = ["taxlib"]
+packages = ["taxolib"]

@@ -23,7 +23,7 @@ import branchcov
 
 from branch_trace import blocks, executable_lines, identity, read_trace, static_arcs
 
-from taxlib import onto_path
+from taxolib import onto_path
 import taxontoy
 
 
@@ -4166,9 +4166,9 @@ class ZLineCoverageTests(unittest.TestCase):
             if line.startswith("if __name__")
         )
         self.assertIn(guard, child_lines[str(ROOT / "taxontoy.py")])
-        onto_lines = child_lines[str(ROOT / "taxlib/onto_path.py")]
+        onto_lines = child_lines[str(ROOT / "taxolib/onto_path.py")]
         resolve_line = next(
-            number for number, line in enumerate((ROOT / "taxlib/onto_path.py").read_text(encoding="utf-8").splitlines(), start=1)
+            number for number, line in enumerate((ROOT / "taxolib/onto_path.py").read_text(encoding="utf-8").splitlines(), start=1)
             if line.startswith("def resolve_root")
         )
         self.assertIn(resolve_line, onto_lines)

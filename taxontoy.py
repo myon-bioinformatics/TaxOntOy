@@ -16,7 +16,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from taxlib import onto_path
+from taxolib import onto_path
 
 __version__ = "0.6.0"
 SCHEMA_V2 = "taxontoy-relations/2"
