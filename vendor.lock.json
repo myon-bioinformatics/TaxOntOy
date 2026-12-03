@@ -18,6 +18,24 @@
       "destination": "tests/branch_trace.py",
       "blob_sha": "53f5b03e4a2ada273264c885cb4548a8cc88d0ec",
       "sha256": "5b23cba5d81097db4a6256c3fe9e2ee6ed6aa11601517b551549c4338d095297"
+    },
+    {
+      "repository": "myon-bioinformatics/cli_args",
+      "ref": "main",
+      "commit": "f41084b7dcb29bf772aa98cbddf0aef33d10527e",
+      "source": "cli_args.py",
+      "destination": "vendor/cli_args.py",
+      "blob_sha": "b798316d0d0a6880351f0f423fba89ab8cdc66f2",
+      "sha256": "65ab034112e7b5f4ceb71d2243cbdbe622b92ab7de691a027c3e5fd217cf76e9"
+    },
+    {
+      "repository": "myon-bioinformatics/cli_args",
+      "ref": "main",
+      "commit": "f41084b7dcb29bf772aa98cbddf0aef33d10527e",
+      "source": "LICENSE",
+      "destination": "vendor/cli_args-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

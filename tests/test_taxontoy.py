@@ -3,7 +3,6 @@ import atexit
 import hashlib
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import tomllib
@@ -36,12 +35,10 @@ def require_onto():
 
 def run(args, *, cwd=None, env=None, input_text=None):
     dest = _COVER_DIR / f"{len(list(_COVER_DIR.iterdir()))}.txt"
-    return subprocess.run(
+    return branchcov.run_command(
         branchcov.command(ROOT / "taxontoy.py", dest, args),
         cwd=ROOT if cwd is None else cwd,
-        input=input_text,
-        capture_output=True,
-        text=True,
+        stdin=input_text,
         encoding="utf-8",
         env=env,
     )

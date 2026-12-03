@@ -1,4 +1,5 @@
 """Measure TaxOntOy and its CLI copies with the shared CPython tracer."""
+import importlib.util
 import json
 import runpy
 import sys
@@ -8,6 +9,13 @@ from branch_trace import BranchTrace
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ("taxontoy.py", "taxolib/onto_path.py", "conftest.py")
+
+# Load the exact enrolled single-file provider without a shared top-level vendor package.
+_spec = importlib.util.spec_from_file_location("taxontoy_cli_args", ROOT / "vendor/cli_args.py")
+_cli_args = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = _cli_args
+_spec.loader.exec_module(_cli_args)
+Command, run_command = _cli_args.Command, _cli_args.run_command
 
 
 def collector(root):
@@ -22,7 +30,7 @@ def collector(root):
 
 
 def command(script, dest, args):
-    return [sys.executable, "-S", __file__, str(script), str(dest), *args]
+    return Command((sys.executable, "-S", __file__, str(script), str(dest), *args))
 
 
 if __name__ == "__main__":
