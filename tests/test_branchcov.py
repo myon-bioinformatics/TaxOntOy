@@ -12,9 +12,9 @@ from branch_trace import read_trace, static_arcs
 class CopiedTraceTests(unittest.TestCase):
     def test_only_unmodified_copies_can_contribute(self):
         with tempfile.TemporaryDirectory() as folder:
-            dest = Path(folder, "taxlib", "onto_path.py")
+            dest = Path(folder, "taxolib", "onto_path.py")
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(branchcov.ROOT / "taxlib" / "onto_path.py", dest)
+            shutil.copyfile(branchcov.ROOT / "taxolib" / "onto_path.py", dest)
             trace = branchcov.collector(Path(folder))
             self.assertIn(str(dest), trace.lines)
             dest.write_text("pass\n", encoding="utf-8")
@@ -27,15 +27,15 @@ class CopiedTraceTests(unittest.TestCase):
             report = Path(folder, "trace.json")
             script.write_text(
                 "from pathlib import Path\n"
-                "from taxlib import onto_path\n"
+                "from taxolib import onto_path\n"
                 "onto_path._dir_if_marked(Path(__file__).parent, 'missing')\n"
                 "onto_path._dir_if_marked(Path(__file__).parent, 'probe.py')\n",
                 encoding="utf-8",
             )
-            pkg = Path(folder, "taxlib")
+            pkg = Path(folder, "taxolib")
             pkg.mkdir()
-            shutil.copyfile(branchcov.ROOT / "taxlib" / "__init__.py", pkg / "__init__.py")
-            source = branchcov.ROOT / "taxlib" / "onto_path.py"
+            shutil.copyfile(branchcov.ROOT / "taxolib" / "__init__.py", pkg / "__init__.py")
+            source = branchcov.ROOT / "taxolib" / "onto_path.py"
             shutil.copyfile(source, pkg / source.name)
             subprocess.run(branchcov.command(script, report, []), check=True)
             _, seen = read_trace(report)[str(source)]

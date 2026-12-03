@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import branchcov
 
-from taxlib import onto_path
+from taxolib import onto_path
 from test_taxontoy import (
     ROOT,
     _COVER_DIR,
@@ -45,7 +45,7 @@ def _cleared_roots():
 
 
 def load_path_mutant(old, new):
-    """Execute a one-site edit of the real taxlib/onto_path.py source."""
+    """Execute a one-site edit of the real taxolib/onto_path.py source."""
     source = Path(onto_path.__file__).read_text(encoding="utf-8")
     if source.count(old) != 1:
         raise AssertionError(f"mutant anchor count {source.count(old)} for {old!r}")
@@ -412,7 +412,7 @@ class CliResolutionTests(unittest.TestCase):
             onto.mkdir()
             (onto / MARKER).write_text(STUB, encoding="utf-8")
             shutil.copy(ROOT / "taxontoy.py", project / "taxontoy.py")
-            shutil.copytree(ROOT / "taxlib", project / "taxlib", ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(ROOT / "taxolib", project / "taxolib", ignore=shutil.ignore_patterns("__pycache__"))
             table = write_json(project, "table.json", minimal_table())
             args = ["coverage", "table.json", "--format", "json"]
             for wave, payload in fixture_graphs().items():
