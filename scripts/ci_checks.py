@@ -7,6 +7,7 @@ import difflib
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,13 @@ def _ensure_checkouts(root: Path, onto_dir: Path, otl_dir: Path) -> tuple[bool, 
         _run(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)], cwd=root)
         cloned_onto = True
     if not otl_dir.exists():
-        _run(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/OnTautoLogy", str(otl_dir)], cwd=root)
+        workflow = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        match = re.search(r"ref:\s*([0-9a-f]{40})\s*# OTL_REPORT_COMMIT\b", workflow)
+        if not match:
+            raise ValueError("missing OTL_REPORT_COMMIT in .github/workflows/ci.yml")
+        _run(["git", "init", "-q", str(otl_dir)], cwd=root)
+        _run(["git", "fetch", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/OnTautoLogy", match[1]], cwd=otl_dir)
+        _run(["git", "checkout", "-q", "--detach", match[1]], cwd=otl_dir)
         cloned_otl = True
     return cloned_onto, cloned_otl
 

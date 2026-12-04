@@ -4,7 +4,7 @@
   "inputs": [
     {
       "path": "build/audit.json",
-      "sha256": "a6335589de2787391af0bd394d4d534ee4ddf978dbeb80d95f4a544d0d570639"
+      "sha256": "ac8f304a694b0eb456497860d23caf809bfc2c48281fd19bc941a2fe91f22a3b"
     },
     {
       "path": "build/cases.json",
@@ -16,7 +16,7 @@
     },
     {
       "path": "otl-relations.json",
-      "sha256": "857e015d7df020509dda6ec43dd8a9f74784c8a1976a40828d174b7cba4c3b4a"
+      "sha256": "49c5546dab9e7b351b833665b8781da466b2ede34514ef2d22e5054cadf806ee"
     }
   ],
   "ok": true,
@@ -39,26 +39,8 @@
           "detection": "inverse-pair",
           "folded": false,
           "relations": [
-            "blocks",
-            "depends_on"
-          ]
-        },
-        {
-          "declared": false,
-          "detection": "inverse-pair",
-          "folded": false,
-          "relations": [
             "has_status",
             "observes"
-          ]
-        },
-        {
-          "declared": false,
-          "detection": "inverse-pair",
-          "folded": false,
-          "relations": [
-            "has_status",
-            "targets"
           ]
         },
         {
@@ -94,51 +76,6 @@
           ],
           "relations": [
             "belongsTo"
-          ]
-        },
-        {
-          "declared": false,
-          "detection": "same-pairs",
-          "folded": false,
-          "relations": [
-            "changesFile",
-            "updates"
-          ]
-        },
-        {
-          "declared": true,
-          "detection": "same-pairs",
-          "folded": false,
-          "relations": [
-            "dependsOn",
-            "depends_on"
-          ]
-        },
-        {
-          "declared": true,
-          "detection": "same-pairs",
-          "folded": false,
-          "relations": [
-            "duplicates",
-            "overlapsWith"
-          ]
-        },
-        {
-          "declared": false,
-          "detection": "same-pairs",
-          "folded": false,
-          "relations": [
-            "observes",
-            "targets"
-          ]
-        },
-        {
-          "declared": true,
-          "detection": "separator",
-          "folded": false,
-          "relations": [
-            "dependsOn",
-            "depends_on"
           ]
         }
       ],
