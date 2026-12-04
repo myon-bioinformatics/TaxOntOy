@@ -23,7 +23,7 @@
 - `audit` / `concepts` / `cases` の値はクラス名の文字列です。TopOntoLogy はこの形のまま読めます。
 - クラスは `dependency`、`overlap`、`hierarchy`、`similarity`、`unknown-element`、`hypothesis`、`judgment-record`、`affirmation`、`negation` だけです。
 - `direction` は分類した関係すべての向きです。`forward` は一方向、`mutual` は両方向を別の辺として保存、`undirected` は向きが無くグラフ JSON では一方向だけ記録します。クラスと向きが食い違うと検査は失敗します。
-- `excluded` はグラフに現れるが、その弾の意味クラスには入れない関係です。`taxontoy-relations/2` では関係名の配列です。並べて重複なく書きます。`taxontoy-relations/3` では各要素がオブジェクトです。`relation`、`kind`、`since`（YYYY-MM-DD）、`reason` が要ります。`kind` は `out_of_scope` か `alias` です。`alias` は同じプロファイルで分類済みの正規の関係を `alias_of` で指します。`depends_on` は `dependsOn` の別名で、同じ端点の組が 13 件あります。`overlapsWith` は `duplicates` の別名です。`out_of_scope` に `alias_of` は書けません。分類と除外の両方に入る名前は失敗です。検査は `taxontoy-relations/2` もそのまま読みます。
+- `excluded` はグラフに現れるが、その弾の意味クラスには入れない関係です。`taxontoy-relations/2` では関係名の配列です。並べて重複なく書きます。`taxontoy-relations/3` では各要素がオブジェクトです。`relation`、`kind`、`since`（YYYY-MM-DD）、`reason` が要ります。`kind` は `out_of_scope` か `alias` です。`alias` は同じプロファイルで分類済みの正規の関係を `alias_of` で指します。`audit` の依存は `dependsOn`、変更パスが重なったPRの組は `duplicates` として数えます。`out_of_scope` に `alias_of` は書けません。分類と除外の両方に入る名前は失敗です。検査は `taxontoy-relations/2` もそのまま読みます。
 - オブジェクトのキーが重複している JSON は失敗です。
 - `properties` はクラスまたは関係ごとの性質です。使える名前は `transitive`、`symmetric`、`inverse_of`、`acyclic`、`disjoint_with` です。各宣言には `since`（YYYY-MM-DD）と `reason` が要ります。`inverse_of` は表にある相手を指し、相手も自分を逆として宣言していなければなりません。`symmetric` と `acyclic` は同時に宣言できません。`disjoint_with` が自分自身を指すと失敗です。クラスに書いた性質は、そのクラスの関係に引き継がれます。関係には任意で `domain` と `range` を書けます。値はノード型の配列 `types` と、`since`、`reason` です。型名は並べて重複なく書きます。`domain` は source の型、`range` は target の型です。宣言した側に無い型の辺は違反です。型が読めない端点も宣言の外です。ノードに型が無いグラフでは、この検査は省きます。
 
@@ -68,7 +68,7 @@
 
 `coverage` の分類済み関係は `relations` に出ます。JSON の欄は `class`、`direction`、`edges`、`acyclic`、`symmetric`、`cycle_samples` です。text では `relation 名前 class クラス direction 向き edges 辺数 acyclic yes|no symmetric yes|no cycle_samples 件数` の 1 行です。`class` はその関係の分類、`direction` は表に書いた向き、`edges` は辺の本数、`symmetric` は辺が互いに逆向きにも揃っているかです。閉路の報告に載るのは、`acyclic`（非循環かどうか）と `cycle_samples`（サンプル閉路の件数）だけです。ノード ID は出しません。`structure` の出力は JSON だけで、包含のノード列とエラーの端点を含みます。欄は後述します。
 
-監査グラフは同じ端点に別名の辺も足します。`taxontoy coverage` は辺数を名前ごとに数え、`depends_on` を `dependsOn` に足しません。`taxontoy candidates` は畳まずに候補だけを出します。区切りの違い（`dependsOn` / `depends_on` / `depends-on`）、大文字小文字の違い、逆向きが常に対になる組、辺が常に逆向きにもある関係、端点の種類が二つ以上に割れる関係です。ノードに `type` が無いグラフでは多義の検出を省き、その旨を書きます。宣言と一致する候補には `declared` を付けますが、分類には使いません。`alias` の除外は、同じ端点・区切り・大文字小文字の候補を宣言済みにします。辺は足しません。
+`taxontoy coverage` は入力グラフの辺を関係名ごとに数えます。`taxontoy candidates` は畳まずに候補だけを出します。区切りの違い（`dependsOn` / `depends_on` / `depends-on`）、大文字小文字の違い、逆向きが常に対になる組、辺が常に逆向きにもある関係、端点の種類が二つ以上に割れる関係です。ノードに `type` が無いグラフでは多義の検出を省き、その旨を書きます。宣言と一致する候補には `declared` を付けますが、分類には使いません。`alias` の除外は、同じ端点・区切り・大文字小文字の候補を宣言済みにします。辺は足しません。
 
 パスの前後の空白は除きます。空白だけの引数は、その引数が未設定です。
 

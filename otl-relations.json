@@ -55,13 +55,6 @@
         "reason": "ファイル変更の記録であり、監査の意味クラスではない"
       },
       {
-        "relation": "depends_on",
-        "kind": "alias",
-        "alias_of": "dependsOn",
-        "since": "2026-11-21",
-        "reason": "区切りだけが違う。dependsOn と同じ端点の組が 13 件ある"
-      },
-      {
         "relation": "derived_from",
         "kind": "out_of_scope",
         "since": "2026-11-21",
@@ -116,35 +109,16 @@
         "reason": "観測の記録であり、依存や重なりのクラスではない"
       },
       {
-        "relation": "overlapsWith",
-        "kind": "alias",
-        "alias_of": "duplicates",
-        "since": "2026-11-21",
-        "reason": "duplicates と同じ端点の組がある"
-      },
-      {
         "relation": "runsAt",
         "kind": "out_of_scope",
         "since": "2026-11-21",
         "reason": "実行時刻の記録であり、意味クラスではない"
       },
       {
-        "relation": "targets",
-        "kind": "out_of_scope",
-        "since": "2026-11-21",
-        "reason": "対象の記録であり、意味クラスではない"
-      },
-      {
         "relation": "targetsBranch",
         "kind": "out_of_scope",
         "since": "2026-11-21",
         "reason": "対象ブランチの記録であり、意味クラスではない"
-      },
-      {
-        "relation": "updates",
-        "kind": "out_of_scope",
-        "since": "2026-11-21",
-        "reason": "更新の記録であり、意味クラスではない。changesFile と同じ端点の組がある"
       }
     ],
     "concepts": [

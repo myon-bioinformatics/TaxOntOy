@@ -132,10 +132,7 @@ class CheckedInTableTests(unittest.TestCase):
         self.assertNotIn("holds false", data["cases"])
         self.assertNotIn("depends_on", data["audit"])
         excluded = {item["relation"]: item for item in data["excluded"]["audit"]}
-        self.assertEqual(excluded["depends_on"]["kind"], "alias")
-        self.assertEqual(excluded["depends_on"]["alias_of"], "dependsOn")
-        self.assertEqual(excluded["overlapsWith"]["kind"], "alias")
-        self.assertEqual(excluded["overlapsWith"]["alias_of"], "duplicates")
+        self.assertTrue({"depends_on", "overlapsWith", "targets", "updates"}.isdisjoint(excluded))
         self.assertEqual(excluded["belongsTo"]["kind"], "out_of_scope")
         self.assertNotIn("alias_of", excluded["belongsTo"])
         self.assertIn("negation", taxontoy.CLASS_DIRECTION)
@@ -368,8 +365,8 @@ class CommittedReportTests(unittest.TestCase):
                 weight["total"],
             )
         self.assertEqual(payload["waves"]["audit"]["edge_weight"]["classified"], 38)
-        self.assertEqual(payload["waves"]["audit"]["edge_weight"]["excluded"], 2304)
-        self.assertEqual(payload["waves"]["audit"]["edge_weight"]["total"], 2342)
+        self.assertEqual(payload["waves"]["audit"]["edge_weight"]["excluded"], 1688)
+        self.assertEqual(payload["waves"]["audit"]["edge_weight"]["total"], 1726)
         self.assertEqual(payload["waves"]["concepts"]["edge_weight"]["classified"], 91)
         self.assertEqual(payload["waves"]["concepts"]["edge_weight"]["total"], 826)
         self.assertEqual(payload["waves"]["cases"]["edge_weight"], {
@@ -387,14 +384,10 @@ class CommittedReportTests(unittest.TestCase):
         )
         self.assertEqual(belongs["gap"], {"actual_only": [], "declared_only": []})
         candidates = payload["waves"]["audit"]["alias_candidates"]
-        self.assertIn(
-            {"detection": "separator", "folded": False, "relations": ["dependsOn", "depends_on"]},
-            candidates,
-        )
-        self.assertIn(
-            {"detection": "same-pairs", "folded": False, "relations": ["duplicates", "overlapsWith"]},
-            candidates,
-        )
+        self.assertEqual(candidates, [
+            {"detection": "inverse-pair", "folded": False, "relations": ["blocks", "dependsOn"]},
+            {"detection": "inverse-pair", "folded": False, "relations": ["has_status", "observes"]},
+        ])
         self.assertEqual(payload["onto"]["path"], "ONTO/knowledgegraph.py")
         try:
             onto = onto_path.resolve_root("ONTO", anchor=ROOT)
@@ -415,24 +408,8 @@ class CommittedReportTests(unittest.TestCase):
             json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         )
         audit = payload["waves"]["audit"]["candidates"]
-        self.assertIn({
-            "declared": True,
-            "detection": "separator",
-            "folded": False,
-            "relations": ["dependsOn", "depends_on"],
-        }, audit)
-        self.assertIn({
-            "declared": True,
-            "detection": "same-pairs",
-            "folded": False,
-            "relations": ["dependsOn", "depends_on"],
-        }, audit)
-        self.assertIn({
-            "declared": True,
-            "detection": "same-pairs",
-            "folded": False,
-            "relations": ["duplicates", "overlapsWith"],
-        }, audit)
+        retired = {"depends_on", "overlapsWith", "targets", "updates"}
+        self.assertTrue(all(retired.isdisjoint(candidate["relations"]) for candidate in audit))
         self.assertIn({
             "declared": True,
             "detection": "inverse-pair",
@@ -1822,34 +1799,24 @@ class CommittedRankingTests(unittest.TestCase):
     def test_real_graphs_rank_excluded_names_and_keep_a_nameless_bucket(self):
         audit = self._report("audit")
         self.assertEqual(audit["counts"], {
-            "classified": 38, "edges": 2342, "excluded": 2304, "nameless": 0, "unclassified": 0,
+            "classified": 38, "edges": 1726, "excluded": 1688, "nameless": 0, "unclassified": 0,
         })
         self.assertEqual(
             [(row["rank"], row["relation"], row["edges"]) for row in audit["ranking"][:10]],
             [
                 (1, "belongsTo", 691),
                 (2, "changesFile", 564),
-                (3, "updates", 564),
-                (4, "hasRun", 209),
-                (5, "runsAt", 93),
-                (6, "overlapsWith", 25),
-                (7, "derived_from", 14),
-                (8, "hasBase", 14),
-                (9, "hasHead", 14),
-                (10, "hasMain", 14),
+                (3, "hasRun", 209),
+                (4, "runsAt", 93),
+                (5, "derived_from", 14),
+                (6, "hasBase", 14),
+                (7, "hasHead", 14),
+                (8, "hasMain", 14),
+                (9, "has_status", 14),
+                (10, "integrates_into", 14),
             ],
         )
         self.assertTrue(all(row["status"] == "excluded" and row["elsewhere"] is None for row in audit["ranking"]))
-        depends_on = next(row for row in audit["ranking"] if row["relation"] == "depends_on")
-        self.assertEqual(depends_on["edges"], 13)
-        self.assertIn(
-            _alias("separator", ["dependsOn", "depends_on"]),
-            depends_on["alias_candidates"],
-        )
-        self.assertIn(
-            _alias("inverse-pair", ["blocks", "depends_on"]),
-            depends_on["alias_candidates"],
-        )
 
         concepts = self._report("concepts")
         self.assertEqual(concepts["counts"], {
@@ -3272,10 +3239,10 @@ class RelationV3Tests(unittest.TestCase):
         data["properties"]["relations"].pop("belongsTo")
         self.assertEqual(taxontoy.validate_document(data), [])
         ranked = taxontoy.rank_unclassified(data, [
-            {"relation": "depends_on", "source": "a", "target": "b"},
+            {"relation": "observes", "source": "a", "target": "b"},
             {"relation": "dependsOn", "source": "a", "target": "b"},
         ], "audit")
-        self.assertEqual(ranked["ranking"][0]["relation"], "depends_on")
+        self.assertEqual(ranked["ranking"][0]["relation"], "observes")
         self.assertEqual(ranked["ranking"][0]["status"], "excluded")
 
     def test_exclusion_objects_require_kind_reason_and_alias_target(self):

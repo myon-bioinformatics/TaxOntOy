@@ -2,8 +2,8 @@
   "command": "rank-unclassified",
   "counts": {
     "classified": 38,
-    "edges": 2342,
-    "excluded": 2304,
+    "edges": 1726,
+    "excluded": 1688,
     "nameless": 0,
     "unclassified": 0
   },
@@ -11,11 +11,11 @@
   "inputs": [
     {
       "path": "build/audit.json",
-      "sha256": "a6335589de2787391af0bd394d4d534ee4ddf978dbeb80d95f4a544d0d570639"
+      "sha256": "ac8f304a694b0eb456497860d23caf809bfc2c48281fd19bc941a2fe91f22a3b"
     },
     {
       "path": "otl-relations.json",
-      "sha256": "857e015d7df020509dda6ec43dd8a9f74784c8a1976a40828d174b7cba4c3b4a"
+      "sha256": "49c5546dab9e7b351b833665b8781da466b2ede34514ef2d22e5054cadf806ee"
     }
   ],
   "nameless": {
@@ -44,19 +44,10 @@
     },
     {
       "alias_candidates": [],
-      "edges": 564,
-      "elsewhere": null,
-      "folded": false,
-      "rank": 3,
-      "relation": "updates",
-      "status": "excluded"
-    },
-    {
-      "alias_candidates": [],
       "edges": 209,
       "elsewhere": null,
       "folded": false,
-      "rank": 4,
+      "rank": 3,
       "relation": "hasRun",
       "status": "excluded"
     },
@@ -65,17 +56,8 @@
       "edges": 93,
       "elsewhere": null,
       "folded": false,
-      "rank": 5,
+      "rank": 4,
       "relation": "runsAt",
-      "status": "excluded"
-    },
-    {
-      "alias_candidates": [],
-      "edges": 25,
-      "elsewhere": null,
-      "folded": false,
-      "rank": 6,
-      "relation": "overlapsWith",
       "status": "excluded"
     },
     {
@@ -83,7 +65,7 @@
       "edges": 14,
       "elsewhere": null,
       "folded": false,
-      "rank": 7,
+      "rank": 5,
       "relation": "derived_from",
       "status": "excluded"
     },
@@ -92,7 +74,7 @@
       "edges": 14,
       "elsewhere": null,
       "folded": false,
-      "rank": 8,
+      "rank": 6,
       "relation": "hasBase",
       "status": "excluded"
     },
@@ -101,7 +83,7 @@
       "edges": 14,
       "elsewhere": null,
       "folded": false,
-      "rank": 9,
+      "rank": 7,
       "relation": "hasHead",
       "status": "excluded"
     },
@@ -110,7 +92,7 @@
       "edges": 14,
       "elsewhere": null,
       "folded": false,
-      "rank": 10,
+      "rank": 8,
       "relation": "hasMain",
       "status": "excluded"
     },
@@ -123,20 +105,12 @@
             "has_status",
             "observes"
           ]
-        },
-        {
-          "detection": "inverse-pair",
-          "folded": false,
-          "relations": [
-            "has_status",
-            "targets"
-          ]
         }
       ],
       "edges": 14,
       "elsewhere": null,
       "folded": false,
-      "rank": 11,
+      "rank": 9,
       "relation": "has_status",
       "status": "excluded"
     },
@@ -145,7 +119,7 @@
       "edges": 14,
       "elsewhere": null,
       "folded": false,
-      "rank": 12,
+      "rank": 10,
       "relation": "integrates_into",
       "status": "excluded"
     },
@@ -163,26 +137,8 @@
       "edges": 14,
       "elsewhere": null,
       "folded": false,
-      "rank": 13,
+      "rank": 11,
       "relation": "observes",
-      "status": "excluded"
-    },
-    {
-      "alias_candidates": [
-        {
-          "detection": "inverse-pair",
-          "folded": false,
-          "relations": [
-            "has_status",
-            "targets"
-          ]
-        }
-      ],
-      "edges": 14,
-      "elsewhere": null,
-      "folded": false,
-      "rank": 14,
-      "relation": "targets",
       "status": "excluded"
     },
     {
@@ -190,7 +146,7 @@
       "edges": 14,
       "elsewhere": null,
       "folded": false,
-      "rank": 15,
+      "rank": 12,
       "relation": "targetsBranch",
       "status": "excluded"
     },
@@ -203,47 +159,13 @@
             "blocks",
             "dependsOn"
           ]
-        },
-        {
-          "detection": "inverse-pair",
-          "folded": false,
-          "relations": [
-            "blocks",
-            "depends_on"
-          ]
         }
       ],
       "edges": 13,
       "elsewhere": null,
       "folded": false,
-      "rank": 16,
+      "rank": 13,
       "relation": "blocks",
-      "status": "excluded"
-    },
-    {
-      "alias_candidates": [
-        {
-          "detection": "inverse-pair",
-          "folded": false,
-          "relations": [
-            "blocks",
-            "depends_on"
-          ]
-        },
-        {
-          "detection": "separator",
-          "folded": false,
-          "relations": [
-            "dependsOn",
-            "depends_on"
-          ]
-        }
-      ],
-      "edges": 13,
-      "elsewhere": null,
-      "folded": false,
-      "rank": 17,
-      "relation": "depends_on",
       "status": "excluded"
     },
     {
@@ -251,7 +173,7 @@
       "edges": 6,
       "elsewhere": null,
       "folded": false,
-      "rank": 18,
+      "rank": 14,
       "relation": "missingFromMain",
       "status": "excluded"
     }
