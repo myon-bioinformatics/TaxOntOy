@@ -58,6 +58,14 @@ def _compare_or_update(committed: Path, generated: Path, *, update: bool) -> Non
         raise SystemExit(1)
 
 
+def _rel(root: Path, path: Path) -> str:
+    """Return ``path`` relative to ``root`` when inside it (reports embed input paths verbatim)."""
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
 def build_graphs(root: Path, otl_dir: Path, build_dir: Path) -> None:
     """Build canonical audit, concepts, and cases graphs from OnTautoLogy into build_dir."""
     build_dir.mkdir(parents=True, exist_ok=True)
@@ -84,6 +92,8 @@ def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = 
     onto_path = root / "ONTO" if onto_dir is None else onto_dir
     otl_path = root / "otl" if otl_dir is None else otl_dir
     build_dir = root / "build"
+    # Committed reports record input paths verbatim, so graphs are passed relative to the checkout.
+    rel = Path(_rel(root, build_dir))
     cloned_onto = cloned_otl = False
     if update:
         cloned_onto, cloned_otl = _ensure_checkouts(root, onto_path, otl_path)
@@ -94,21 +104,21 @@ def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = 
         pairs: list[tuple[Path, Path]] = []
 
         def run_cli(args: list[str], output: Path, committed: Path) -> None:
-            _run([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", str(output)],
+            _run([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)],
                  cwd=root, env=env)
             pairs.append((committed, output))
 
         common_graphs = [
-            "--graph", f"audit={build_dir / 'audit.json'}",
-            "--graph", f"concepts={build_dir / 'concepts.json'}",
-            "--graph", f"cases={build_dir / 'cases.json'}",
+            "--graph", f"audit={rel / 'audit.json'}",
+            "--graph", f"concepts={rel / 'concepts.json'}",
+            "--graph", f"cases={rel / 'cases.json'}",
         ]
         run_cli(["coverage", *common_graphs], build_dir / "coverage.json", root / "coverage.json")
         run_cli(["candidates", *common_graphs], build_dir / "candidates.json", root / "candidates.json")
         run_cli(["graph"], build_dir / "repos-graph.json", root / "fixtures/repos/graph.json")
         run_cli(["properties"], build_dir / "repos-properties.json", root / "repos-properties.json")
         for profile in ("audit", "concepts", "cases"):
-            run_cli(["rank-unclassified", str(build_dir / f"{profile}.json"), "--profile", profile],
+            run_cli(["rank-unclassified", str(rel / f"{profile}.json"), "--profile", profile],
                     build_dir / f"ranking-{profile}.json", root / f"ranking-{profile}.json")
         for committed, generated in pairs:
             _compare_or_update(committed, generated, update=update)
@@ -139,13 +149,14 @@ def cmd_inference(root: Path) -> int:
     assert report["command"] == "validate"
 
     build_dir = root / "build"
+    rel = Path(_rel(root, build_dir))
     with tempfile.TemporaryDirectory() as tmp:
         out_cov = Path(tmp) / "inferred-coverage.json"
         _run([
             sys.executable, "-S", str(root / "taxontoy.py"), "coverage",
-            "--graph", f"audit={build_dir / 'audit.json'}",
-            "--graph", f"concepts={build_dir / 'concepts.json'}",
-            "--graph", f"cases={build_dir / 'cases.json'}",
+            "--graph", f"audit={rel / 'audit.json'}",
+            "--graph", f"concepts={rel / 'concepts.json'}",
+            "--graph", f"cases={rel / 'cases.json'}",
             "--format", "json", "--output", str(out_cov),
         ], cwd=root, env=clean_env)
         _compare_or_update(root / "coverage.json", out_cov, update=False)
