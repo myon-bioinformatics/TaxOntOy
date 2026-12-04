@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from operator import itemgetter
 from pathlib import Path
 
 _PROFILE = json.loads(Path(__file__).with_name("checkout-roots.json").read_text(encoding="utf-8"))
@@ -32,13 +33,12 @@ OTL_MODULES = ("tautolib.ontautology_graphs",)
 OTL_FLAG = "--otl-root"
 
 _ROOT_SPECS = {
-    "ONTO": {"env": ONTO_ENV, "dirname": ONTO_DIRNAME, "marker": ONTO_MARKER, "modules": ONTO_MODULES},
-    "TaxOntOy": {"env": TAXONTOY_ENV, "dirname": TAXONTOY_DIRNAME, "marker": TAXONTOY_MARKER, "modules": TAXONTOY_MODULES},
-    "OnTautoLogy": {"env": OTL_ENV, "dirname": OTL_DIRNAME, "marker": OTL_MARKER, "modules": OTL_MODULES},
+    "ONTO": {"env": ONTO_ENV, "dirname": ONTO_DIRNAME, "marker": ONTO_MARKER, "modules": ONTO_MODULES, "flag": ONTO_FLAG},
+    "TaxOntOy": {"env": TAXONTOY_ENV, "dirname": TAXONTOY_DIRNAME, "marker": TAXONTOY_MARKER, "modules": TAXONTOY_MODULES, "flag": TAXONTOY_FLAG},
+    "OnTautoLogy": {"env": OTL_ENV, "dirname": OTL_DIRNAME, "marker": OTL_MARKER, "modules": OTL_MODULES, "flag": OTL_FLAG},
 }
-_ROOT_FLAGS = {"ONTO": ONTO_FLAG, "TaxOntOy": TAXONTOY_FLAG, "OnTautoLogy": OTL_FLAG}
 ROOTS = {name: _ROOT_SPECS[name] for name in _PROFILE["roots"]}
-FLAGS = tuple((_ROOT_FLAGS[name], name) for name in ROOTS)
+FLAGS = tuple(zip(map(itemgetter("flag"), ROOTS.values()), ROOTS))
 RESOLVED = {}
 
 
