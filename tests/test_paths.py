@@ -88,7 +88,7 @@ def _forget_onto_module():
 
 
 class LayoutTests(unittest.TestCase):
-    def test_locked_common_resolver_and_local_profile(self):
+    def test_locked_internal_checkout_wiring_and_local_profile(self):
         import hashlib
         lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
         entry = next(row for row in lock["files"] if row["destination"] == "taxolib/onto_path.py")

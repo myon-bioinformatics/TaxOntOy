@@ -156,7 +156,9 @@ SSIS の `structure --output graph` で作った JSON を読み、モデル → 
 
 ### Checkout 探索の責務
 
-`taxolib/onto_path.py` は ONTO の正本を `vendor.lock.json` の SHA で固定した同一バイト列です。TaxOntOy 固有の探索先は `taxolib/checkout-roots.json` だけで指定します。独自の探索アルゴリズムを保持しません。
+TaxOntOy が利用する機能は、ONTO の `ontolib/knowledgegraph.py` にある循環検査・トポロジカル順序と、`ontolib/ontology.py` の語彙検査です。ONTO の CLI 入口は `onto.py` です。
+
+`taxolib/onto_path.py` は利用する ONTO checkout を選ぶ内部処理です。`taxolib/checkout-roots.json` で探索先を指定し、取り込んだ既存コードの出典と同一性を `vendor.lock.json` に記録しています。グラフ操作の提供入口にはしません。
 
 ## 分岐計測の提供元
 
