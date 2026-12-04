@@ -15,7 +15,8 @@ class VendorLock(unittest.TestCase):
             "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
-            "tests/branch_trace.py": ("myon-bioinformatics/OnTautoLogy", "tests/branch_trace.py"),
+            "tests/branch_trace.py": ("myon-bioinformatics/xprobe", "scripts/branch_trace.py"),
+            "tests/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
         })
 
 

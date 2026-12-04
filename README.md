@@ -157,3 +157,7 @@ SSIS の `structure --output graph` で作った JSON を読み、モデル → 
 ### Checkout 探索の責務
 
 `taxolib/onto_path.py` は ONTO の正本を `vendor.lock.json` の SHA で固定した同一バイト列です。TaxOntOy 固有の探索先は `taxolib/checkout-roots.json` だけで指定します。独自の探索アルゴリズムを保持しません。
+
+## 分岐計測の提供元
+
+`tests/branch_trace.py` は xprobe の `scripts/branch_trace.py` を `vendor.lock.json` に記録した正規部品です。対象ファイルの選択と合算、合格基準は TaxOntOy が所有します。OnTautoLogy 経由では取得しません。

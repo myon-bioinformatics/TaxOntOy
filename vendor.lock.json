@@ -11,13 +11,13 @@
       "sha256": "51068bfa8b738cd8a5749c6bc1aea673fa102ee0587e5f54fd0a405e2f76e065"
     },
     {
-      "repository": "myon-bioinformatics/OnTautoLogy",
-      "ref": "main",
-      "commit": "3adc2616655a9cf6dff9e5ccda3e84b42ad9c11c",
-      "source": "tests/branch_trace.py",
+      "repository": "myon-bioinformatics/xprobe",
+      "ref": "a51c3b789cc8c8f4e0f56a122e77d6167cfeb1a6",
+      "commit": "a51c3b789cc8c8f4e0f56a122e77d6167cfeb1a6",
+      "source": "scripts/branch_trace.py",
       "destination": "tests/branch_trace.py",
-      "blob_sha": "53f5b03e4a2ada273264c885cb4548a8cc88d0ec",
-      "sha256": "5b23cba5d81097db4a6256c3fe9e2ee6ed6aa11601517b551549c4338d095297"
+      "blob_sha": "115fc9ff11bb82c1bf6b4b1b955d2dd9c3ae3a38",
+      "sha256": "eb3819e9713e5f4aca0116e850e7bfd45cc67216e62b61e8b4db224e29e39e5e"
     },
     {
       "repository": "myon-bioinformatics/cli_args",
@@ -52,6 +52,15 @@
       "commit": "f14030e4c568a0c7d360af25b74a8f6167adf5c4",
       "source": "LICENSE",
       "destination": "taxolib/ONTO-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/xprobe",
+      "ref": "a51c3b789cc8c8f4e0f56a122e77d6167cfeb1a6",
+      "commit": "a51c3b789cc8c8f4e0f56a122e77d6167cfeb1a6",
+      "source": "LICENSE",
+      "destination": "tests/xprobe-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
