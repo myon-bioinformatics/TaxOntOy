@@ -13,34 +13,29 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from runpy import run_path
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def _run(args: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None = None,
-         capture: bool = False, allowed_codes: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess:
-    result = subprocess.run(args, cwd=cwd, env=env, capture_output=capture, text=not capture)
-    if result.returncode not in allowed_codes:
-        if capture and result.stderr:
-            sys.stderr.buffer.write(result.stderr)
-        raise SystemExit(result.returncode)
-    return result
+_cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
+Command = _cli_args["Command"]
+run_command = _cli_args["run_command"]
+run_command_bytes = _cli_args["run_command_bytes"]
 
 
 def _ensure_checkouts(root: Path, onto_dir: Path, otl_dir: Path) -> tuple[bool, bool]:
     cloned_onto = False
     cloned_otl = False
     if not onto_dir.exists():
-        _run(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)], cwd=root)
+        run_command(Command(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)]), cwd=root, capture=False, check=True)
         cloned_onto = True
     if not otl_dir.exists():
         workflow = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         match = re.search(r"ref:\s*([0-9a-f]{40})\s*# OTL_REPORT_COMMIT\b", workflow)
         if not match:
             raise ValueError("missing OTL_REPORT_COMMIT in .github/workflows/ci.yml")
-        _run(["git", "init", "-q", str(otl_dir)], cwd=root)
-        _run(["git", "fetch", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/OnTautoLogy", match[1]], cwd=otl_dir)
-        _run(["git", "checkout", "-q", "--detach", match[1]], cwd=otl_dir)
+        run_command(Command(["git", "init", "-q", str(otl_dir)]), cwd=root, capture=False, check=True)
+        run_command(Command(["git", "fetch", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/OnTautoLogy", match[1]]), cwd=otl_dir, capture=False, check=True)
+        run_command(Command(["git", "checkout", "-q", "--detach", match[1]]), cwd=otl_dir, capture=False, check=True)
         cloned_otl = True
     return cloned_onto, cloned_otl
 
@@ -76,8 +71,8 @@ def _rel(root: Path, path: Path) -> str:
 def build_graphs(root: Path, otl_dir: Path, build_dir: Path) -> None:
     """Build canonical audit, concepts, and cases graphs from OnTautoLogy into build_dir."""
     build_dir.mkdir(parents=True, exist_ok=True)
-    audit = _run([sys.executable, "-S", str(otl_dir / "tautolib/gh_audit.py"), "audit",
-                  str(otl_dir / "examples/audit-20261114.json")], cwd=root, capture=True, allowed_codes=(0, 2))
+    audit = run_command_bytes(Command([sys.executable, "-S", str(otl_dir / "tautolib/gh_audit.py"), "audit",
+                  str(otl_dir / "examples/audit-20261114.json")]), cwd=root, allowed_codes=(0, 2))
     _write_canonical_graph(json.loads(audit.stdout), build_dir / "audit.json")
 
     sys.path.insert(0, str(otl_dir))
@@ -89,8 +84,8 @@ def build_graphs(root: Path, otl_dir: Path, build_dir: Path) -> None:
     corpus = json.loads((otl_dir / "examples/concepts-20261115.json").read_text(encoding="utf-8"))
     _write_canonical_graph(concept_edges(corpus), build_dir / "concepts.json")
 
-    cases = _run([sys.executable, "-S", str(otl_dir / "tools/tautology.py"), "cases",
-                  str(otl_dir / "examples/concepts-20261115.json"), "--graph"], cwd=root, capture=True, allowed_codes=(0, 2))
+    cases = run_command_bytes(Command([sys.executable, "-S", str(otl_dir / "tools/tautology.py"), "cases",
+                  str(otl_dir / "examples/concepts-20261115.json"), "--graph"]), cwd=root, allowed_codes=(0, 2))
     _write_canonical_graph(json.loads(cases.stdout), build_dir / "cases.json")
 
 
@@ -111,8 +106,8 @@ def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = 
         pairs: list[tuple[Path, Path]] = []
 
         def run_cli(args: list[str], output: Path, committed: Path) -> None:
-            _run([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)],
-                 cwd=root, env=env)
+            run_command(Command([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)]),
+                 cwd=root, env=env, capture=False, check=True)
             pairs.append((committed, output))
 
         common_graphs = [
@@ -147,8 +142,8 @@ def cmd_inference(root: Path) -> int:
                 "TAXONTOY_MANIFEST", "TAXONTOY_PIN_AUDIT", "TAXONTOY_REPO", "PYTHONPATH"):
         clean_env.pop(key, None)
 
-    val = _run([sys.executable, "-S", str(root / "taxontoy.py"), "validate", "--format", "json"],
-               cwd=root, env=clean_env, capture=True)
+    val = run_command_bytes(Command([sys.executable, "-S", str(root / "taxontoy.py"), "validate", "--format", "json"]),
+               cwd=root, env=clean_env)
     report = json.loads(val.stdout)
     assert report["ok"] is True
     expected_sha = hashlib.sha256((root / "otl-relations.json").read_bytes()).hexdigest()
@@ -159,16 +154,16 @@ def cmd_inference(root: Path) -> int:
     rel = Path(_rel(root, build_dir))
     with tempfile.TemporaryDirectory() as tmp:
         out_cov = Path(tmp) / "inferred-coverage.json"
-        _run([
+        run_command(Command([
             sys.executable, "-S", str(root / "taxontoy.py"), "coverage",
             "--graph", f"audit={rel / 'audit.json'}",
             "--graph", f"concepts={rel / 'concepts.json'}",
             "--graph", f"cases={rel / 'cases.json'}",
             "--format", "json", "--output", str(out_cov),
-        ], cwd=root, env=clean_env)
+        ]), cwd=root, env=clean_env, capture=False, check=True)
         _compare_or_update(root / "coverage.json", out_cov, update=False)
 
-    _run([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"], cwd=root, env=clean_env)
+    run_command(Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=clean_env, capture=False, check=True)
     return 0
 
 
@@ -176,10 +171,10 @@ def cmd_follow_main_check(root: Path) -> int:
     """Clone ONTO into a temporary directory outside the repository and run stdlib unittest."""
     with tempfile.TemporaryDirectory(prefix="taxontoy-check.") as tmp:
         onto_dir = Path(tmp) / "ONTO"
-        _run(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)], cwd=root)
+        run_command(Command(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)]), cwd=root, capture=False, check=True)
         env = os.environ.copy()
         env["ONTO_ROOT"] = str(onto_dir)
-        _run([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"], cwd=root, env=env)
+        run_command(Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=env, capture=False, check=True)
     return 0
 
 
@@ -201,4 +196,11 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except subprocess.CalledProcessError as error:
+        if isinstance(error.stderr, bytes):
+            sys.stderr.buffer.write(error.stderr)
+        elif error.stderr:
+            sys.stderr.write(error.stderr)
+        raise SystemExit(error.returncode) from None

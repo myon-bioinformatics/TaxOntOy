@@ -104,3 +104,22 @@ class RegenerationContractTests(unittest.TestCase):
             ci_checks._compare_or_update(committed, generated, update=True)
             self.assertEqual(committed.read_text(encoding="utf-8"), '{"a": 2}\n')
 
+
+
+class CanonicalCommandTests(unittest.TestCase):
+    def test_ci_preserves_binary_results_and_allowed_status(self):
+        from runpy import run_path
+        import subprocess
+        import sys
+        module = run_path(str(ROOT / "scripts/ci_checks.py"))
+        self.assertNotIn("_run", module)
+        binary = module["run_command_bytes"]
+        self.assertIs(binary, module["_cli_args"]["run_command_bytes"])
+        command = module["Command"]([sys.executable, "-c",
+            "import sys; sys.stdout.buffer.write(b'\\xff\\r\\n'); raise SystemExit(2)"])
+        result = binary(command, allowed_codes=(0, 2))
+        self.assertEqual(result.stdout, b"\xff\r\n")
+        self.assertEqual(result.returncode, 2)
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            binary(command)
+        self.assertEqual(failure.exception.returncode, 2)
