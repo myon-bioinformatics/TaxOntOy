@@ -276,7 +276,7 @@ class CoverageTests(unittest.TestCase):
             candidates,
         )
         self.assertTrue(all(item["folded"] is False for item in candidates))
-        self.assertEqual(payload["onto"]["sha256"], hashlib.sha256((Path(self.onto) / "knowledgegraph.py").read_bytes()).hexdigest())
+        self.assertEqual(payload["onto"]["sha256"], hashlib.sha256((Path(self.onto) / "ontolib/knowledgegraph.py").read_bytes()).hexdigest())
         again = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         self.assertEqual(result.stdout, again)
 
@@ -388,13 +388,13 @@ class CommittedReportTests(unittest.TestCase):
             {"detection": "inverse-pair", "folded": False, "relations": ["blocks", "dependsOn"]},
             {"detection": "inverse-pair", "folded": False, "relations": ["has_status", "observes"]},
         ])
-        self.assertEqual(payload["onto"]["path"], "ONTO/knowledgegraph.py")
+        self.assertEqual(payload["onto"]["path"], "ONTO/ontolib/knowledgegraph.py")
         try:
             onto = onto_path.resolve_root("ONTO", anchor=ROOT)
         except onto_path.RootError:
             onto = None
         if onto is not None:
-            digest = hashlib.sha256((onto / "knowledgegraph.py").read_bytes()).hexdigest()
+            digest = hashlib.sha256((onto / "ontolib/knowledgegraph.py").read_bytes()).hexdigest()
             self.assertEqual(payload["onto"]["sha256"], digest)
 
     def test_committed_candidates_match_declared_properties(self):
@@ -648,7 +648,7 @@ class CoveragePathTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "knowledgegraph.py")
+        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "ontolib/knowledgegraph.py")
 
     def test_validate_ignores_a_missing_onto_and_old_env_vars(self):
         env = os.environ.copy()
@@ -696,7 +696,7 @@ class CoveragePathTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "knowledgegraph.py")
+        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "ontolib/knowledgegraph.py")
 
     def test_coverage_rejects_a_broken_table(self):
         data = minimal_table()
@@ -777,13 +777,17 @@ class CoveragePathTests(unittest.TestCase):
             self.assertIn("knowledgegraph.py", missing.stderr)
             self.assertNotIn("Traceback", missing.stderr)
 
-            (tmp / "knowledgegraph.py").write_text("def other():\n    return None\n", encoding="utf-8")
+            (tmp / "ontolib").mkdir(exist_ok=True)
+            (tmp / "ontolib/__init__.py").touch()
+            (tmp / "ontolib/knowledgegraph.py").write_text("def other():\n    return None\n", encoding="utf-8")
             incomplete = run(["coverage", str(table), "--onto-root", str(tmp), "--json", *graph_args])
             self.assertEqual(incomplete.returncode, 1)
             self.assertIn("has no relation_cycles", incomplete.stderr)
             self.assertNotIn("Traceback", incomplete.stderr)
 
-            (tmp / "knowledgegraph.py").write_text("def (\n", encoding="utf-8")
+            (tmp / "ontolib").mkdir(exist_ok=True)
+            (tmp / "ontolib/__init__.py").touch()
+            (tmp / "ontolib/knowledgegraph.py").write_text("def (\n", encoding="utf-8")
             broken = run(["coverage", str(table), "--onto-root", str(tmp), "--json", *graph_args])
             self.assertEqual(broken.returncode, 1)
             self.assertNotIn("Traceback", broken.stderr)
@@ -796,7 +800,9 @@ class CoveragePathTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            (directory / "knowledgegraph.py").write_text("# placeholder\n", encoding="utf-8")
+            (directory / "ontolib").mkdir(exist_ok=True)
+            (directory / "ontolib/__init__.py").touch()
+            (directory / "ontolib/knowledgegraph.py").write_text("# placeholder\n", encoding="utf-8")
             with mock.patch.object(importlib.util, "spec_from_file_location", return_value=None):
                 with self.assertRaisesRegex(ValueError, "cannot load"):
                     taxontoy._load_knowledgegraph(directory)
@@ -805,7 +811,9 @@ class CoveragePathTests(unittest.TestCase):
             with mock.patch.object(importlib.util, "spec_from_file_location", return_value=spec):
                 with self.assertRaisesRegex(ValueError, "cannot load"):
                     taxontoy._load_knowledgegraph(directory)
-            (directory / "knowledgegraph.py").write_text("def (\n", encoding="utf-8")
+            (directory / "ontolib").mkdir(exist_ok=True)
+            (directory / "ontolib/__init__.py").touch()
+            (directory / "ontolib/knowledgegraph.py").write_text("def (\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "knowledgegraph.py"):
                 taxontoy._load_knowledgegraph(directory)
 
@@ -818,7 +826,9 @@ class CoveragePathTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            (directory / "knowledgegraph.py").write_text("x = 1\n", encoding="utf-8")
+            (directory / "ontolib").mkdir(exist_ok=True)
+            (directory / "ontolib/__init__.py").touch()
+            (directory / "ontolib/knowledgegraph.py").write_text("x = 1\n", encoding="utf-8")
             with mock.patch.object(importlib.util, "spec_from_file_location", side_effect=Boom()):
                 with self.assertRaises(Boom):
                     taxontoy._load_knowledgegraph(directory)

@@ -16,8 +16,8 @@ _PROFILE = json.loads(Path(__file__).with_name("checkout-roots.json").read_text(
 
 ONTO_ENV = "ONTO_ROOT"
 ONTO_DIRNAME = _PROFILE["onto_dirname"]
-ONTO_MARKER = "knowledgegraph.py"
-ONTO_MODULES = ("knowledgegraph",)
+ONTO_MARKER = "ontolib/knowledgegraph.py"
+ONTO_MODULES = ("ontolib.knowledgegraph",)
 ONTO_FLAG = "--onto-root"
 
 TAXONTOY_ENV = "TAXONTOY_ROOT"

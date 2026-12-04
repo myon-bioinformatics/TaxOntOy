@@ -16,6 +16,9 @@ class VendorLock(unittest.TestCase):
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
             "tests/branch_trace.py": ("myon-bioinformatics/xprobe", "scripts/branch_trace.py"),
+            "tests/xprobe.py": ("myon-bioinformatics/xprobe", "xprobe.py"),
+            "taxolib/onto_path.py": ("myon-bioinformatics/ONTO", "ontolib/onto_path.py"),
+            "taxolib/ONTO-LICENSE": ("myon-bioinformatics/ONTO", "LICENSE"),
             "tests/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
         })
 

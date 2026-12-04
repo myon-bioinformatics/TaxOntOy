@@ -679,12 +679,12 @@ def property_candidates(table, edges_by_name, node_types):
 
 
 def _load_knowledgegraph(directory):
-    """Load knowledgegraph.py from a resolved root. A broken file is one line."""
+    """Load ontolib/knowledgegraph.py from a resolved root. A broken file is one line."""
     return _load_onto_module(directory, "knowledgegraph", ("relation_cycles", "topological_order"))
 
 
 def _load_onto_module(directory, name, required):
-    path = Path(directory) / (name + ".py")
+    path = Path(directory) / "ontolib" / (name + ".py")
     try:
         spec = importlib.util.spec_from_file_location("taxontoy_onto_" + name, path)
         if spec is None or spec.loader is None:
@@ -2259,7 +2259,7 @@ def main(argv=None):
             return 0 if payload["ok"] else 1
         root = _onto_root(args.onto_root)
         knowledgegraph = _load_knowledgegraph(root)
-        marker = root / "knowledgegraph.py"
+        marker = root / onto_path.ONTO_MARKER
         waves, cover_errors = cover_waves(data, graphs, knowledgegraph, types)
         payload = {
             "command": "coverage",
