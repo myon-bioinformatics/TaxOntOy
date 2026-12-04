@@ -75,6 +75,14 @@ class SharedJUnitHandoffTests(unittest.TestCase):
 
 
 class RegenerationContractTests(unittest.TestCase):
+    @staticmethod
+    def _load_ci_checks():
+        # ONTO is on sys.path during integration tests and also has scripts/.
+        spec = importlib.util.spec_from_file_location("taxontoy_ci_checks", ROOT / "scripts/ci_checks.py")
+        ci_checks = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ci_checks)
+        return ci_checks
+
     def test_regenerate_uses_current_audit_module_and_keeps_byte_comparison(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertIn("uv run --no-project python -S scripts/ci_checks.py regenerate", workflow)
@@ -92,7 +100,7 @@ class RegenerationContractTests(unittest.TestCase):
 
     def test_report_pin_is_independent_of_workflow_and_rejects_mutable_refs(self):
         import tempfile
-        from scripts import ci_checks
+        ci_checks = self._load_ci_checks()
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -113,7 +121,7 @@ class RegenerationContractTests(unittest.TestCase):
         import subprocess
         import tempfile
         from unittest.mock import patch
-        from scripts import ci_checks
+        ci_checks = self._load_ci_checks()
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -174,9 +182,7 @@ class RegenerationContractTests(unittest.TestCase):
 
     def test_compare_or_update_fails_on_drift_and_updates_when_enabled(self):
         import tempfile
-        spec = importlib.util.spec_from_file_location("taxontoy_ci_checks", ROOT / "scripts/ci_checks.py")
-        ci_checks = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(ci_checks)
+        ci_checks = self._load_ci_checks()
         with tempfile.TemporaryDirectory() as tmp:
             committed = Path(tmp) / "committed.json"
             generated = Path(tmp) / "generated.json"
