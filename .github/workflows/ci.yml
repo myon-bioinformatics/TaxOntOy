@@ -89,7 +89,7 @@ jobs:
       enforce-rfp: true
 
   failure-identity:
-    needs: [test, actionlint, python-result-parity]
+    needs: [test, actionlint, python-result-parity, follow-main]
     if: ${{ !cancelled() }}
     permissions:
       contents: read
