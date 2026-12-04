@@ -26,7 +26,8 @@ from test_taxontoy import (
     write_json,
 )
 
-MARKER = "knowledgegraph.py"
+MARKER = "ontolib/knowledgegraph.py"
+MODULE = "ontolib.knowledgegraph"
 STUB = (
     "def relation_cycles(edges):\n"
     "    return []\n"
@@ -58,6 +59,8 @@ def load_path_mutant(old, new):
 
 def _touch(path, text="marker\n"):
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.name == "knowledgegraph.py" and path.parent.name == "ontolib":
+        (path.parent / "__init__.py").touch()
     path.write_text(text, encoding="utf-8")
     return path
 
@@ -79,8 +82,13 @@ def _cleared_env():
     return env
 
 
+def _forget_onto_module():
+    sys.modules.pop(MODULE, None)
+    sys.modules.pop("ontolib", None)
+
+
 class LayoutTests(unittest.TestCase):
-    def test_locked_common_resolver_and_local_profile(self):
+    def test_locked_internal_checkout_wiring_and_local_profile(self):
         import hashlib
         lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
         entry = next(row for row in lock["files"] if row["destination"] == "taxolib/onto_path.py")
@@ -90,6 +98,8 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(list(onto_path.ROOTS), ["ONTO"])
         self.assertEqual(onto_path.FLAGS, (("--onto-root", "ONTO"),))
         self.assertEqual(onto_path.ONTO_DIRNAME, "ONTO")
+        self.assertEqual(onto_path.ONTO_MARKER, MARKER)
+        self.assertEqual(onto_path.ONTO_MODULES, (MODULE,))
 
     def test_dot_root_precedence_and_parent_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -259,13 +269,14 @@ class LayoutTests(unittest.TestCase):
 
 class OriginTests(unittest.TestCase):
     def test_install_is_first_and_idempotent_and_origin_must_match(self):
+        self.enterContext(patch.dict(sys.modules))
         with tempfile.TemporaryDirectory() as tmp:
             onto = Path(tmp) / "ONTO"
             _touch(onto / MARKER, "marker = True\n")
             entry = str(onto.resolve())
             saved_path = list(sys.path)
-            saved_module = sys.modules.get("knowledgegraph")
-            sys.modules.pop("knowledgegraph", None)
+            saved_module = sys.modules.get(MODULE)
+            _forget_onto_module()
             try:
                 while entry in sys.path:
                     sys.path.remove(entry)
@@ -277,40 +288,41 @@ class OriginTests(unittest.TestCase):
                     onto_path.verify_origin(onto, onto_path.ONTO_MODULES, onto_path.ONTO_ENV),
                     onto.resolve(),
                 )
-                sys.modules.pop("knowledgegraph", None)
+                _forget_onto_module()
                 self.assertEqual(
                     onto_path.verify_origin(onto, onto_path.ONTO_MODULES, onto_path.ONTO_ENV),
                     onto.resolve(),
                 )
-                missing = types.ModuleType("knowledgegraph")
+                missing = types.ModuleType(MODULE)
                 missing.__file__ = None
-                sys.modules["knowledgegraph"] = missing
+                sys.modules[MODULE] = missing
                 with self.assertRaises(onto_path.RootError) as raised:
                     onto_path.verify_origin(onto, onto_path.ONTO_MODULES, onto_path.ONTO_ENV)
                 self.assertIn("(なし)", str(raised.exception))
                 self.assertIn("ONTO_ROOT", str(raised.exception))
-                wrong = types.ModuleType("knowledgegraph")
+                wrong = types.ModuleType(MODULE)
                 wrong.__file__ = str(Path(tmp) / "other" / MARKER)
-                sys.modules["knowledgegraph"] = wrong
+                sys.modules[MODULE] = wrong
                 with self.assertRaises(onto_path.RootError) as raised:
                     onto_path.verify_origin(onto, onto_path.ONTO_MODULES, onto_path.ONTO_ENV)
                 self.assertIn(str(Path(tmp) / "other" / MARKER), str(raised.exception))
             finally:
                 sys.path[:] = saved_path
                 if saved_module is None:
-                    sys.modules.pop("knowledgegraph", None)
+                    _forget_onto_module()
                 else:
-                    sys.modules["knowledgegraph"] = saved_module
+                    sys.modules[MODULE] = saved_module
 
     def test_bind_records_the_root_without_clobbering_env(self):
+        self.enterContext(patch.dict(sys.modules))
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             onto = root / "ONTO"
             _touch(onto / MARKER, "marker = True\n")
             anchor = _touch(root / "app" / "tool.py", "")
-            saved_module = sys.modules.get("knowledgegraph")
+            saved_module = sys.modules.get(MODULE)
             saved_path = list(sys.path)
-            sys.modules.pop("knowledgegraph", None)
+            _forget_onto_module()
             try:
                 with patch.dict(os.environ, {onto_path.ONTO_ENV: "keep-onto"}):
                     found = onto_path.bind(anchor, {"ONTO": onto})
@@ -320,7 +332,7 @@ class OriginTests(unittest.TestCase):
                     named = onto_path.bind(anchor, {"ONTO": onto}, names=("ONTO",))
                     self.assertEqual(named["ONTO"], onto.resolve())
                 with _cleared_roots():
-                    sys.modules.pop("knowledgegraph", None)
+                    _forget_onto_module()
                     found = onto_path.bind(anchor)
                     self.assertEqual(found["ONTO"], onto.resolve())
                     self.assertEqual(os.environ[onto_path.ONTO_ENV], str(onto.resolve()))
@@ -329,13 +341,14 @@ class OriginTests(unittest.TestCase):
             finally:
                 sys.path[:] = saved_path
                 if saved_module is None:
-                    sys.modules.pop("knowledgegraph", None)
+                    _forget_onto_module()
                 else:
-                    sys.modules["knowledgegraph"] = saved_module
+                    sys.modules[MODULE] = saved_module
 
     def test_a_root_without_modules_is_not_imported(self):
+        self.enterContext(patch.dict(sys.modules))
         saved = dict(onto_path.ROOTS)
-        saved_module = sys.modules.get("knowledgegraph")
+        saved_module = sys.modules.get(MODULE)
         saved_path = list(sys.path)
         try:
             with tempfile.TemporaryDirectory() as tmp:
@@ -351,7 +364,7 @@ class OriginTests(unittest.TestCase):
                     "marker": "marker.txt",
                     "modules": (),
                 }
-                sys.modules.pop("knowledgegraph", None)
+                _forget_onto_module()
                 os.environ.pop("PLAIN_ROOT", None)
                 with _cleared_roots():
                     self.assertEqual(onto_path.import_roots(), ("ONTO",))
@@ -366,9 +379,9 @@ class OriginTests(unittest.TestCase):
             onto_path.ROOTS.update(saved)
             sys.path[:] = saved_path
             if saved_module is None:
-                sys.modules.pop("knowledgegraph", None)
+                _forget_onto_module()
             else:
-                sys.modules["knowledgegraph"] = saved_module
+                sys.modules[MODULE] = saved_module
             os.environ.pop("PLAIN_ROOT", None)
 
 
@@ -427,7 +440,7 @@ class CliResolutionTests(unittest.TestCase):
             project.mkdir()
             onto = root / "ONTO"
             onto.mkdir()
-            (onto / MARKER).write_text(STUB, encoding="utf-8")
+            _touch(onto / MARKER, STUB)
             shutil.copy(ROOT / "taxontoy.py", project / "taxontoy.py")
             shutil.copytree(ROOT / "taxolib", project / "taxolib", ignore=shutil.ignore_patterns("__pycache__"))
             table = write_json(project, "table.json", minimal_table())
@@ -447,7 +460,7 @@ class CliResolutionTests(unittest.TestCase):
             root = Path(tmp)
             onto = root / "ONTO"
             onto.mkdir()
-            (onto / MARKER).write_text(STUB, encoding="utf-8")
+            _touch(onto / MARKER, STUB)
             table = write_json(root, "table.json", minimal_table())
             args = ["coverage", str(table), "--onto-root", "ONTO", "--format", "json"]
             for wave, payload in fixture_graphs().items():
@@ -455,7 +468,7 @@ class CliResolutionTests(unittest.TestCase):
                 args.extend(["--graph", f"{wave}={path}"])
             result = run(args, cwd=root, env=_cleared_env())
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertEqual(json.loads(result.stdout)["onto"]["path"], "ONTO/knowledgegraph.py")
+        self.assertEqual(json.loads(result.stdout)["onto"]["path"], "ONTO/ontolib/knowledgegraph.py")
 
     def test_explicit_root_beats_env_without_a_traceback(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -464,7 +477,7 @@ class CliResolutionTests(unittest.TestCase):
             bad = root / "bad"
             good.mkdir()
             bad.mkdir()
-            (good / MARKER).write_text(STUB, encoding="utf-8")
+            _touch(good / MARKER, STUB)
             table = write_json(root, "table.json", minimal_table())
             graph_args = []
             for wave, payload in fixture_graphs().items():
@@ -501,7 +514,7 @@ class CliResolutionTests(unittest.TestCase):
             root = Path(tmp)
             onto = root / "onto"
             onto.mkdir()
-            (onto / MARKER).write_text("", encoding="utf-8")
+            _touch(onto / MARKER, "")
             table = write_json(root, "table.json", minimal_table())
             args = ["coverage", str(table), "--onto-root", str(onto), "--format", "json"]
             for wave, payload in fixture_graphs().items():
@@ -521,14 +534,13 @@ class CliResolutionTests(unittest.TestCase):
             good = root / "good"
             fake.mkdir()
             good.mkdir()
-            (fake / MARKER).write_text(
+            _touch(fake / MARKER, 
                 "def relation_cycles(*_a, **_k):\n"
                 "    raise RuntimeError('WRONG_ONTO')\n"
                 "def topological_order(*_a, **_k):\n"
                 "    raise RuntimeError('WRONG_ONTO')\n",
-                encoding="utf-8",
             )
-            (good / MARKER).write_text(STUB, encoding="utf-8")
+            _touch(good / MARKER, STUB)
             table = write_json(root, "table.json", minimal_table())
             args = ["coverage", str(table), "--onto-root", str(good), "--format", "json"]
             for wave, payload in fixture_graphs().items():
@@ -544,6 +556,7 @@ class CliResolutionTests(unittest.TestCase):
 
 class ConftestTests(unittest.TestCase):
     def test_usage_error_names_the_env_var_and_checks_origin(self):
+        self.enterContext(patch.dict(sys.modules))
         stub = types.ModuleType("pytest")
 
         class UsageError(Exception):
@@ -551,7 +564,7 @@ class ConftestTests(unittest.TestCase):
 
         stub.UsageError = UsageError
         saved_pytest = sys.modules.get("pytest")
-        saved_module = sys.modules.get("knowledgegraph")
+        saved_module = sys.modules.get(MODULE)
         saved_path = list(sys.path)
         saved_root = os.environ.get("ONTO_ROOT")
         sys.modules["pytest"] = stub
@@ -561,7 +574,7 @@ class ConftestTests(unittest.TestCase):
                 onto = root / "ONTO"
                 _touch(onto / MARKER, "marker = True\n")
                 os.environ["ONTO_ROOT"] = str(onto)
-                sys.modules.pop("knowledgegraph", None)
+                _forget_onto_module()
                 spec = importlib.util.spec_from_file_location(
                     "toy_conftest_under_test", ROOT / "conftest.py",
                 )
@@ -576,12 +589,12 @@ class ConftestTests(unittest.TestCase):
                             module.activate(missing / "missing.py")
                     self.assertIn("ONTO_ROOT", str(raised.exception))
                     anchor = _touch(root / "app" / "tool.py", "")
-                    sys.modules.pop("knowledgegraph", None)
+                    _forget_onto_module()
                     found = module.activate(anchor)
                     self.assertEqual(found["ONTO"], onto.resolve())
-                    fake = types.ModuleType("knowledgegraph")
+                    fake = types.ModuleType(MODULE)
                     fake.__file__ = str(root / "other" / MARKER)
-                    sys.modules["knowledgegraph"] = fake
+                    sys.modules[MODULE] = fake
                     with self.assertRaises(UsageError) as raised:
                         module.activate(anchor)
                     self.assertIn("出どころ", str(raised.exception))
@@ -597,9 +610,9 @@ class ConftestTests(unittest.TestCase):
                 sys.modules["pytest"] = saved_pytest
             sys.path[:] = saved_path
             if saved_module is None:
-                sys.modules.pop("knowledgegraph", None)
+                _forget_onto_module()
             else:
-                sys.modules["knowledgegraph"] = saved_module
+                sys.modules[MODULE] = saved_module
             if saved_root is None:
                 os.environ.pop("ONTO_ROOT", None)
             else:
@@ -675,6 +688,7 @@ class ResolutionMutationTests(unittest.TestCase):
         self.assertNotIn("ONTO_ROOT", str(changed.exception))
 
     def test_skipping_the_origin_check_is_killed(self):
+        self.enterContext(patch.dict(sys.modules))
         mutant = load_path_mutant(
             "    root = Path(root).resolve()\n    problems = []\n",
             "    return Path(root).resolve()\n    problems = []\n",
@@ -682,11 +696,11 @@ class ResolutionMutationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             onto = Path(tmp) / "ONTO"
             _touch(onto / MARKER, "marker = True\n")
-            saved = sys.modules.get("knowledgegraph")
+            saved = sys.modules.get(MODULE)
             try:
-                wrong = types.ModuleType("knowledgegraph")
+                wrong = types.ModuleType(MODULE)
                 wrong.__file__ = str(Path(tmp) / "other" / MARKER)
-                sys.modules["knowledgegraph"] = wrong
+                sys.modules[MODULE] = wrong
                 with self.assertRaises(onto_path.RootError):
                     onto_path.verify_origin(onto, onto_path.ONTO_MODULES, onto_path.ONTO_ENV)
                 self.assertEqual(
@@ -695,9 +709,9 @@ class ResolutionMutationTests(unittest.TestCase):
                 )
             finally:
                 if saved is None:
-                    sys.modules.pop("knowledgegraph", None)
+                    _forget_onto_module()
                 else:
-                    sys.modules["knowledgegraph"] = saved
+                    sys.modules[MODULE] = saved
 
     def test_not_walking_ancestors_is_killed(self):
         mutant = load_path_mutant(
@@ -784,6 +798,7 @@ class ResolutionMutationTests(unittest.TestCase):
                 sys.path[:] = saved
 
     def test_overwriting_a_preset_root_env_is_killed(self):
+        self.enterContext(patch.dict(sys.modules))
         mutant = load_path_mutant(
             '        os.environ.setdefault(spec["env"], str(root))\n',
             '        os.environ[spec["env"]] = str(root)\n',
@@ -792,9 +807,9 @@ class ResolutionMutationTests(unittest.TestCase):
             onto = Path(tmp) / "ONTO"
             _touch(onto / MARKER, "marker = True\n")
             anchor = _touch(Path(tmp) / "app" / "tool.py", "")
-            saved = sys.modules.get("knowledgegraph")
+            saved = sys.modules.get(MODULE)
             saved_path = list(sys.path)
-            sys.modules.pop("knowledgegraph", None)
+            _forget_onto_module()
             try:
                 with patch.dict(os.environ, {onto_path.ONTO_ENV: "keep-onto"}):
                     onto_path.bind(anchor, {"ONTO": onto})
@@ -804,11 +819,12 @@ class ResolutionMutationTests(unittest.TestCase):
             finally:
                 sys.path[:] = saved_path
                 if saved is None:
-                    sys.modules.pop("knowledgegraph", None)
+                    _forget_onto_module()
                 else:
-                    sys.modules["knowledgegraph"] = saved
+                    sys.modules[MODULE] = saved
 
     def test_skipping_module_installation_is_killed(self):
+        self.enterContext(patch.dict(sys.modules))
         mutant = load_path_mutant(
             '        if spec["modules"]:\n',
             '        if False and spec["modules"]:\n',
@@ -817,13 +833,13 @@ class ResolutionMutationTests(unittest.TestCase):
             onto = Path(tmp) / "ONTO"
             _touch(onto / MARKER, "marker = True\n")
             anchor = _touch(Path(tmp) / "app" / "tool.py", "")
-            saved = sys.modules.get("knowledgegraph")
+            saved = sys.modules.get(MODULE)
             saved_path = list(sys.path)
             saved_root = os.environ.get("ONTO_ROOT")
             try:
-                wrong = types.ModuleType("knowledgegraph")
+                wrong = types.ModuleType(MODULE)
                 wrong.__file__ = str(Path(tmp) / "other" / MARKER)
-                sys.modules["knowledgegraph"] = wrong
+                sys.modules[MODULE] = wrong
                 with self.assertRaises(onto_path.RootError):
                     onto_path.bind(anchor, {"ONTO": onto}, names=("ONTO",))
                 self.assertEqual(
@@ -833,9 +849,9 @@ class ResolutionMutationTests(unittest.TestCase):
             finally:
                 sys.path[:] = saved_path
                 if saved is None:
-                    sys.modules.pop("knowledgegraph", None)
+                    _forget_onto_module()
                 else:
-                    sys.modules["knowledgegraph"] = saved
+                    sys.modules[MODULE] = saved
                 if saved_root is None:
                     os.environ.pop("ONTO_ROOT", None)
                 else:

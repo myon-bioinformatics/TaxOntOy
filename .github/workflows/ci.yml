@@ -46,8 +46,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          # First-parent merge of pull request #15 on main.
-          ref: main
+          # Merged ONTO revision with the canonical ontolib graph APIs.
+          ref: 4374127692f37a7d89275fe7b30c6ddd5445dd68
           path: ONTO
           persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1

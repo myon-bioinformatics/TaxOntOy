@@ -21,7 +21,7 @@
   ],
   "ok": true,
   "onto": {
-    "path": "ONTO/knowledgegraph.py",
+    "path": "ONTO/ontolib/knowledgegraph.py",
     "sha256": "9a5e36dc4aebba605bd8b50a6495d0d46b11c279a7a7d02272abb0cdb8d5e995"
   },
   "tool": "taxontoy",
