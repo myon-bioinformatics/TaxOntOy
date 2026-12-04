@@ -61,11 +61,8 @@ jobs:
         with:
           version: latest
           python-version: ${{ matrix.python == '3.x' && '3' || matrix.python }}
-      - name: Test
-        id: stdlib
-        run: uv run --no-project python -S -m unittest discover -s tests -v
-      - name: Publish native JUnit from the test suite
-        if: ${{ !cancelled() && (steps.stdlib.outcome == 'success' || steps.stdlib.outcome == 'failure') }}
+      # Run the product suite once; the later -S inference/regeneration checks retain runtime isolation.
+      - name: Run tests with native JUnit
         run: uv run --no-project --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" --with pytest==9.1.1 python -m pytest -q tests --junitxml=reports/junit.xml
       - name: Regenerate coverage and fail on drift
         run: uv run --no-project python -S scripts/ci_checks.py regenerate
