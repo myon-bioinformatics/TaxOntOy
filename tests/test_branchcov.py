@@ -37,7 +37,7 @@ class CopiedTraceTests(unittest.TestCase):
             source = branchcov.ROOT / "taxolib" / "onto_path.py"
             shutil.copyfile(source, pkg / source.name)
             shutil.copyfile(source.with_name("checkout-roots.json"), pkg / "checkout-roots.json")
-            result = branchcov.run_command(branchcov.command(script, report, []))
+            result = branchcov.cli_args.run_command(branchcov.command(script, report, []))
             self.assertEqual(result.returncode, 0, result.stderr)
             _, seen = read_trace(report)[str(source)]
             code = compile(source.read_text(encoding="utf-8"), str(source), "exec")

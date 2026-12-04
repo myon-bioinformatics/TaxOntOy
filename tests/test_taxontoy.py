@@ -35,7 +35,7 @@ def require_onto():
 
 def run(args, *, cwd=None, env=None, input_text=None):
     dest = _COVER_DIR / f"{len(list(_COVER_DIR.iterdir()))}.txt"
-    return branchcov.run_command(
+    return branchcov.cli_args.run_command(
         branchcov.command(ROOT / "taxontoy.py", dest, args),
         cwd=ROOT if cwd is None else cwd,
         stdin=input_text,

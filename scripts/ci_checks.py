@@ -15,13 +15,12 @@ import tempfile
 import tomllib
 from contextlib import contextmanager
 from pathlib import Path
-from runpy import run_path
-
 ROOT = Path(__file__).resolve().parents[1]
-_cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
-Command = _cli_args["Command"]
-run_command = _cli_args["run_command"]
-run_command_bytes = _cli_args["run_command_bytes"]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from taxolib import load_cli_args
+
+cli_args = load_cli_args()
 
 
 def _report_commit(root: Path) -> str:
@@ -54,13 +53,13 @@ def _report_checkout(root: Path, path: Path):
                  "https://github.com/myon-bioinformatics/OnTautoLogy", commit],
                 ["git", "checkout", "-q", "--detach", commit],
             ):
-                run_command(Command(args), cwd=path, capture=False, check=True)
-        top = run_command_bytes(Command(["git", "rev-parse", "--show-toplevel"]), cwd=path)
-        head = run_command_bytes(Command(["git", "rev-parse", "HEAD"]), cwd=path)
+                cli_args.run_command(cli_args.Command(args), cwd=path, capture=False, check=True)
+        top = cli_args.run_command_bytes(cli_args.Command(["git", "rev-parse", "--show-toplevel"]), cwd=path)
+        head = cli_args.run_command_bytes(cli_args.Command(["git", "rev-parse", "HEAD"]), cwd=path)
         if (Path(top.stdout.decode("utf-8").strip()).resolve() != path.resolve()
                 or head.stdout.decode("ascii").strip() != commit):
             raise ValueError("report source checkout does not match the declared commit")
-        status = run_command_bytes(Command(["git", "status", "--porcelain", "--untracked-files=all"]), cwd=path)
+        status = cli_args.run_command_bytes(cli_args.Command(["git", "status", "--porcelain", "--untracked-files=all"]), cwd=path)
         if status.stdout:
             raise ValueError("report source checkout is not clean")
         yield path
@@ -100,20 +99,16 @@ def _rel(root: Path, path: Path) -> str:
 def build_graphs(root: Path, otl_dir: Path, build_dir: Path) -> None:
     """Build canonical audit, concepts, and cases graphs from OnTautoLogy into build_dir."""
     build_dir.mkdir(parents=True, exist_ok=True)
-    audit = run_command_bytes(Command([sys.executable, "-S", str(otl_dir / "tautolib/gh_audit.py"), "audit",
+    audit = cli_args.run_command_bytes(cli_args.Command([sys.executable, "-S", str(otl_dir / "tautolib/gh_audit.py"), "audit",
                   str(otl_dir / "examples/audit-20261114.json")]), cwd=root, allowed_codes=(0, 2))
     _write_canonical_graph(json.loads(audit.stdout), build_dir / "audit.json")
 
-    sys.path.insert(0, str(otl_dir))
-    try:
-        from ontautology import concept_edges  # type: ignore
-    finally:
-        if str(otl_dir) in sys.path:
-            sys.path.remove(str(otl_dir))
+    report = cli_args.load_vendored("taxontoy_report_" + _report_commit(root),
+                                    otl_dir / "ontautology.py")
     corpus = json.loads((otl_dir / "examples/concepts-20261115.json").read_text(encoding="utf-8"))
-    _write_canonical_graph(concept_edges(corpus), build_dir / "concepts.json")
+    _write_canonical_graph(report.concept_edges(corpus), build_dir / "concepts.json")
 
-    cases = run_command_bytes(Command([sys.executable, "-S", str(otl_dir / "tools/tautology.py"), "cases",
+    cases = cli_args.run_command_bytes(cli_args.Command([sys.executable, "-S", str(otl_dir / "tools/tautology.py"), "cases",
                   str(otl_dir / "examples/concepts-20261115.json"), "--graph"]), cwd=root, allowed_codes=(0, 2))
     _write_canonical_graph(json.loads(cases.stdout), build_dir / "cases.json")
 
@@ -132,7 +127,7 @@ def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = 
         if update and not onto_path.exists():
             onto_path.mkdir()
             cloned_onto = True
-            run_command(Command(["git", "clone", "-q", "--depth", "1",
+            cli_args.run_command(cli_args.Command(["git", "clone", "-q", "--depth", "1",
                                  "https://github.com/myon-bioinformatics/ONTO", str(onto_path)]),
                         cwd=root, capture=False, check=True)
         with _report_checkout(root, otl_path) as report_source:
@@ -140,7 +135,7 @@ def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = 
         pairs: list[tuple[Path, Path]] = []
 
         def run_cli(args: list[str], output: Path, committed: Path) -> None:
-            run_command(Command([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)]),
+            cli_args.run_command(cli_args.Command([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)]),
                  cwd=root, env=env, capture=False, check=True)
             pairs.append((committed, output))
 
@@ -174,7 +169,7 @@ def cmd_inference(root: Path) -> int:
                 "TAXONTOY_MANIFEST", "TAXONTOY_PIN_AUDIT", "TAXONTOY_REPO", "PYTHONPATH"):
         clean_env.pop(key, None)
 
-    val = run_command_bytes(Command([sys.executable, "-S", str(root / "taxontoy.py"), "validate", "--format", "json"]),
+    val = cli_args.run_command_bytes(cli_args.Command([sys.executable, "-S", str(root / "taxontoy.py"), "validate", "--format", "json"]),
                cwd=root, env=clean_env)
     report = json.loads(val.stdout)
     assert report["ok"] is True
@@ -186,7 +181,7 @@ def cmd_inference(root: Path) -> int:
     rel = Path(_rel(root, build_dir))
     with tempfile.TemporaryDirectory() as tmp:
         out_cov = Path(tmp) / "inferred-coverage.json"
-        run_command(Command([
+        cli_args.run_command(cli_args.Command([
             sys.executable, "-S", str(root / "taxontoy.py"), "coverage",
             "--graph", f"audit={rel / 'audit.json'}",
             "--graph", f"concepts={rel / 'concepts.json'}",
@@ -195,7 +190,7 @@ def cmd_inference(root: Path) -> int:
         ]), cwd=root, env=clean_env, capture=False, check=True)
         _compare_or_update(root / "coverage.json", out_cov, update=False)
 
-    run_command(Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=clean_env, capture=False, check=True)
+    cli_args.run_command(cli_args.Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=clean_env, capture=False, check=True)
     return 0
 
 
@@ -203,10 +198,10 @@ def cmd_follow_main_check(root: Path) -> int:
     """Clone ONTO into a temporary directory outside the repository and run stdlib unittest."""
     with tempfile.TemporaryDirectory(prefix="taxontoy-check.") as tmp:
         onto_dir = Path(tmp) / "ONTO"
-        run_command(Command(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)]), cwd=root, capture=False, check=True)
+        cli_args.run_command(cli_args.Command(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)]), cwd=root, capture=False, check=True)
         env = os.environ.copy()
         env["ONTO_ROOT"] = str(onto_dir)
-        run_command(Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=env, capture=False, check=True)
+        cli_args.run_command(cli_args.Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=env, capture=False, check=True)
     return 0
 
 

@@ -67,7 +67,7 @@ def _touch(path, text="marker\n"):
 
 def _run_script(script, args, *, cwd, env):
     dest = _COVER_DIR / f"{len(list(_COVER_DIR.iterdir()))}.txt"
-    return branchcov.run_command(
+    return branchcov.cli_args.run_command(
         branchcov.command(script, dest, args), cwd=cwd, encoding="utf-8", env=env,
     )
 

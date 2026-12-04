@@ -1,12 +1,13 @@
 """🚢 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): its locked bytes, and scripts."""
-import importlib.util
 import unittest
 from pathlib import Path
 
+from taxolib import load_cli_args
+
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("taxontoy_fleet_check", ROOT / "vendor/fleet_check.py")
-fleet = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(fleet)
+cli_args = load_cli_args()
+fleet = cli_args.load_vendored("taxontoy_fleet_check", ROOT / "vendor/fleet_check.py")
+ci_checks = cli_args.load_vendored("taxontoy_ci_checks", ROOT / "scripts/ci_checks.py")
 
 
 class VendorLock(unittest.TestCase):
@@ -78,14 +79,6 @@ class SharedJUnitHandoffTests(unittest.TestCase):
 
 
 class RegenerationContractTests(unittest.TestCase):
-    @staticmethod
-    def _load_ci_checks():
-        # ONTO is on sys.path during integration tests and also has scripts/.
-        spec = importlib.util.spec_from_file_location("taxontoy_ci_checks", ROOT / "scripts/ci_checks.py")
-        ci_checks = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(ci_checks)
-        return ci_checks
-
     def test_regenerate_uses_current_audit_module_and_keeps_byte_comparison(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertIn("uv run --no-project python -S scripts/ci_checks.py regenerate", workflow)
@@ -103,7 +96,6 @@ class RegenerationContractTests(unittest.TestCase):
 
     def test_report_pin_is_independent_of_workflow_and_rejects_mutable_refs(self):
         import tempfile
-        ci_checks = self._load_ci_checks()
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -124,15 +116,14 @@ class RegenerationContractTests(unittest.TestCase):
         import subprocess
         import tempfile
         from unittest.mock import patch
-        ci_checks = self._load_ci_checks()
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = root / "source"
             source.mkdir()
             def git(*args):
-                return ci_checks.run_command_bytes(
-                    ci_checks.Command(["git", *args]), cwd=source).stdout.decode("utf-8").strip()
+                return cli_args.run_command_bytes(
+                    cli_args.Command(["git", *args]), cwd=source).stdout.decode("utf-8").strip()
 
             git("init", "-q")
             (source / "input.json").write_text("{}\n", encoding="utf-8")
@@ -166,17 +157,17 @@ class RegenerationContractTests(unittest.TestCase):
 
             # Supply the frozen commit from a real local Git repository, without network.
             target = root / "otl"
-            execute = ci_checks.run_command
+            execute = cli_args.run_command
             def local_fetch(command, **kwargs):
                 args = [str(source) if arg == "https://github.com/myon-bioinformatics/OnTautoLogy"
                         else arg for arg in command.argv]
-                return execute(ci_checks.Command(args), **kwargs)
+                return execute(cli_args.Command(args), **kwargs)
 
-            with patch.object(ci_checks, "run_command", side_effect=local_fetch):
+            with patch.object(cli_args, "run_command", side_effect=local_fetch):
                 with ci_checks._report_checkout(root, target) as checkout:
                     self.assertEqual((checkout / "input.json").read_text(encoding="utf-8"), "{}\n")
             self.assertFalse(target.exists())
-            with patch.object(ci_checks, "run_command",
+            with patch.object(cli_args, "run_command",
                               side_effect=subprocess.CalledProcessError(1, ["git", "fetch"])):
                 with self.assertRaises(subprocess.CalledProcessError):
                     with ci_checks._report_checkout(root, target):
@@ -185,7 +176,6 @@ class RegenerationContractTests(unittest.TestCase):
 
     def test_compare_or_update_fails_on_drift_and_updates_when_enabled(self):
         import tempfile
-        ci_checks = self._load_ci_checks()
         with tempfile.TemporaryDirectory() as tmp:
             committed = Path(tmp) / "committed.json"
             generated = Path(tmp) / "generated.json"
@@ -202,15 +192,79 @@ class RegenerationContractTests(unittest.TestCase):
 
 
 class CanonicalCommandTests(unittest.TestCase):
+    def test_all_launchers_share_the_same_provider_and_reject_foreign_origin(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import branchcov
+
+        self.assertIs(load_cli_args(), cli_args)
+        self.assertIs(branchcov.cli_args, cli_args)
+        self.assertIs(ci_checks.cli_args, cli_args)
+        self.assertIs(cli_args.load_vendored("taxontoy_fleet_check",
+                                             ROOT / "vendor/fleet_check.py"), fleet)
+        self.assertIs(cli_args.load_vendored("taxontoy_ci_checks",
+                                             ROOT / "scripts/ci_checks.py"), ci_checks)
+        with patch.dict(sys.modules, {"taxontoy_cli_args": SimpleNamespace(__file__=__file__)}):
+            with self.assertRaisesRegex(ImportError, "different source"):
+                load_cli_args()
+
+    def test_retired_loader_reintroduction_is_detected(self):
+        xprobe = cli_args.load_vendored("taxontoy_xprobe", ROOT / "tests/xprobe.py")
+        options = {"names": ("runpy.run_path",),
+                   "argument_patterns": ("cli_args.py", "*/cli_args.py", "*/xprobe.py"),
+                   "resolve_imports": True}
+        for path in ("scripts/ci_checks.py", "tests/branchcov.py",
+                     "tests/test_fleet.py", "tests/test_onto_relocation.py"):
+            source = (ROOT / path).read_text(encoding="utf-8")
+            with self.subTest(path=path):
+                self.assertEqual(xprobe.python_call_references(source, **options), [])
+                # Use an alias so merely searching for the old spelling cannot pass.
+                mutant = source + '\nimport runpy as retired_probe\nretired_probe.run_path("vendor/cli_args.py")\n'
+                self.assertTrue(xprobe.python_call_references(mutant, **options))
+
+    def test_report_graph_ignores_unrelated_loaded_ontautology(self):
+        import json
+        import sys
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text(
+                '[tool.taxontoy.reports]\notl_commit = "' + "e" * 40 + '"\n',
+                encoding="utf-8")
+            otl = root / "otl"
+            (otl / "examples").mkdir(parents=True)
+            (otl / "examples/concepts-20261115.json").write_text("{}", encoding="utf-8")
+            (otl / "ontautology.py").write_text(
+                "def concept_edges(corpus):\n    return {'nodes': [{'id': 'pinned'}], 'edges': []}\n",
+                encoding="utf-8")
+            decoy = SimpleNamespace(concept_edges=lambda _: self.fail("loaded unrelated OnTautoLogy"))
+            name = "taxontoy_report_" + "e" * 40
+            self.assertNotIn(name, sys.modules)
+            before = list(sys.path)
+            try:
+                with patch.dict(sys.modules, {"ontautology": decoy}), patch.object(
+                    cli_args, "run_command_bytes", return_value=SimpleNamespace(stdout=b'{"nodes":[],"edges":[]}'),
+                ):
+                    ci_checks.build_graphs(root, otl, root / "build")
+                    data = json.loads((root / "build/concepts.json").read_text(encoding="utf-8"))
+                    self.assertEqual(data["nodes"], [{"id": "pinned"}])
+                    self.assertIs(sys.modules["ontautology"], decoy)
+                    self.assertEqual(sys.path, before)
+            finally:
+                sys.modules.pop(name, None)
+
     def test_ci_preserves_binary_results_and_allowed_status(self):
-        from runpy import run_path
         import subprocess
         import sys
-        module = run_path(str(ROOT / "scripts/ci_checks.py"))
-        self.assertNotIn("_run", module)
-        binary = module["run_command_bytes"]
-        self.assertIs(binary, module["_cli_args"]["run_command_bytes"])
-        command = module["Command"]([sys.executable, "-c",
+        self.assertFalse(hasattr(ci_checks, "_run"))
+        self.assertFalse(hasattr(ci_checks, "_cli_args"))
+        self.assertIs(ci_checks.cli_args, cli_args)
+        binary = cli_args.run_command_bytes
+        command = cli_args.Command([sys.executable, "-c",
             "import sys; sys.stdout.buffer.write(b'\\xff\\r\\n'); raise SystemExit(2)"])
         result = binary(command, allowed_codes=(0, 2))
         self.assertEqual(result.stdout, b"\xff\r\n")
