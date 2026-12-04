@@ -153,3 +153,7 @@ python -S taxontoy.py structure model.json --onto-root ../ONTO
 SSIS の `structure --output graph` で作った JSON を読み、モデル → 残基 → 原子の包含関係を ONTO の語彙検査とトポロジカル順序で検証します。原子間の接触候補は対称な組として数え、逆向きの重複・自己接触を検出します。接触で三角形ができても包含の循環には数えません。
 
 残基名から標準核酸塩基、標準アミノ酸、その他の成分の件数を返します。「その他」には修飾残基・水・イオンなどが含まれます。出力は JSON だけです。`--format` はありません。`ok` は検証が通ったとき真です。`errors` は失敗の配列で、各要素は `kind` を持ちます。親の数が合わないときは `node`、不正な接触は `pair` が付きます。語彙の違反には `detail` と、ノードまたは辺の位置が付きます。`hierarchy` は包含辺のトポロジカル順です。閉路が無ければ `order` にノード ID が入り、`cycle` は `null` です。包含の循環があれば `cycle` にノード列（先頭を末尾にも繰り返す）が入り、`order` は空です。`containment_edges` は包含辺の本数、`distinct_contact_pairs` は接触の組の数です。`residue_classes` は `canonical-nucleotide`、`canonical-amino-acid`、`other-component` の件数です。入力グラフに `source_sha256` があれば、それをそのまま出します。検証に失敗したときの終了コードは 1 です。
+
+### Checkout 探索の責務
+
+`taxolib/onto_path.py` は ONTO の正本を `vendor.lock.json` の SHA で固定した同一バイト列です。TaxOntOy 固有の探索先は `taxolib/checkout-roots.json` だけで指定します。独自の探索アルゴリズムを保持しません。

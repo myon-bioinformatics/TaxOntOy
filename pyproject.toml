@@ -15,3 +15,6 @@ taxontoy = "taxontoy:main"
 [tool.setuptools]
 py-modules = ["taxontoy"]
 packages = ["taxolib"]
+
+[tool.setuptools.package-data]
+taxolib = ["checkout-roots.json", "ONTO-LICENSE"]

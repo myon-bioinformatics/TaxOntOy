@@ -36,6 +36,24 @@
       "destination": "vendor/cli_args-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/ONTO",
+      "ref": "main",
+      "commit": "f14030e4c568a0c7d360af25b74a8f6167adf5c4",
+      "source": "ontolib/onto_path.py",
+      "destination": "taxolib/onto_path.py",
+      "blob_sha": "96def42194bff4608edc699e8c109ef4675e8952",
+      "sha256": "5c103c428d3cf80f6cd11b38c390092628b543e8353af569a8f6fb256cd4d22a"
+    },
+    {
+      "repository": "myon-bioinformatics/ONTO",
+      "ref": "main",
+      "commit": "f14030e4c568a0c7d360af25b74a8f6167adf5c4",
+      "source": "LICENSE",
+      "destination": "taxolib/ONTO-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

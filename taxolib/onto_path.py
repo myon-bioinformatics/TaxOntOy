@@ -1,34 +1,44 @@
-"""ONTO の onto_path.py を vendors した複製（標準ライブラリだけ）。
+"""Canonical checkout resolution for the ONTO family (standard library only).
 
-正本は ONTO の onto_path.py。このファイルはその複製で、TaxOntOy は新しい版を
-自分では追わない。リポジトリごとの値は下の定数だけで、関数の本体はどの複製でも同じ。
+This exact source is distributed through vendor.lock.json. The adjacent
+checkout-roots.json selects the required roots and whether ONTO is the local
+checkout. Consumers own only that profile, not a fork of the algorithms.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
 
-# この checkout が解決する根。本体は ROOTS と FLAGS だけを読む。
+_PROFILE = json.loads(Path(__file__).with_name("checkout-roots.json").read_text(encoding="utf-8"))
+
 ONTO_ENV = "ONTO_ROOT"
-ONTO_DIRNAME = "ONTO"
+ONTO_DIRNAME = _PROFILE["onto_dirname"]
 ONTO_MARKER = "knowledgegraph.py"
 ONTO_MODULES = ("knowledgegraph",)
 ONTO_FLAG = "--onto-root"
 
-ROOTS = {
-    "ONTO": {
-        "env": ONTO_ENV,
-        "dirname": ONTO_DIRNAME,
-        "marker": ONTO_MARKER,
-        "modules": ONTO_MODULES,
-    },
+TAXONTOY_ENV = "TAXONTOY_ROOT"
+TAXONTOY_DIRNAME = "TaxOntOy"
+TAXONTOY_MARKER = "otl-relations.json"
+TAXONTOY_MODULES = ()
+TAXONTOY_FLAG = "--taxontoy-root"
+
+OTL_ENV = "OTL_ROOT"
+OTL_DIRNAME = "OnTautoLogy"
+OTL_MARKER = "tautolib/ontautology_graphs.py"
+OTL_MODULES = ("tautolib.ontautology_graphs",)
+OTL_FLAG = "--otl-root"
+
+_ROOT_SPECS = {
+    "ONTO": {"env": ONTO_ENV, "dirname": ONTO_DIRNAME, "marker": ONTO_MARKER, "modules": ONTO_MODULES},
+    "TaxOntOy": {"env": TAXONTOY_ENV, "dirname": TAXONTOY_DIRNAME, "marker": TAXONTOY_MARKER, "modules": TAXONTOY_MODULES},
+    "OnTautoLogy": {"env": OTL_ENV, "dirname": OTL_DIRNAME, "marker": OTL_MARKER, "modules": OTL_MODULES},
 }
-
-FLAGS = (
-    (ONTO_FLAG, "ONTO"),
-)
-
+_ROOT_FLAGS = {"ONTO": ONTO_FLAG, "TaxOntOy": TAXONTOY_FLAG, "OnTautoLogy": OTL_FLAG}
+ROOTS = {name: _ROOT_SPECS[name] for name in _PROFILE["roots"]}
+FLAGS = tuple((_ROOT_FLAGS[name], name) for name in ROOTS)
 RESOLVED = {}
 
 
@@ -79,6 +89,10 @@ def _dir_if_marked(directory, marker):
 def infer_checkout(dirname, marker, anchor=None):
     """隣の checkout を先に見て、なければ上へ辿ってマーカーを探す。"""
     here = _anchor_dir(anchor)
+    if dirname == ".":
+        found = _dir_if_marked(here, marker)
+        if found is not None:
+            return found
     found = _dir_if_marked(here.parent / dirname, marker)
     if found is not None:
         return found
@@ -172,9 +186,10 @@ def verify_origin(root, modules, env_name):
     for name in modules:
         module = sys.modules.get(name)
         if module is None:
-            module = __import__(name)
+            module = __import__(name, fromlist=("__name__",))
         origin = getattr(module, "__file__", None)
-        if origin is None or Path(origin).resolve().parent != root:
+        expected_parent = root.joinpath(*name.split(".")[:-1])
+        if origin is None or Path(origin).resolve().parent != expected_parent:
             shown = origin if origin is not None else "(なし)"
             problems.append(f"{name}={shown}")
     if problems:

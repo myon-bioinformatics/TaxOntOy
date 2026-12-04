@@ -50,6 +50,7 @@ def load_path_mutant(old, new):
         raise AssertionError(f"mutant anchor count {source.count(old)} for {old!r}")
     spec = importlib.util.spec_from_loader("onto_path_mutant", loader=None)
     module = importlib.util.module_from_spec(spec)
+    module.__file__ = onto_path.__file__
     filename = "<onto_path_mutant>"
     exec(compile(source.replace(old, new, 1), filename, "exec"), module.__dict__)
     return module
@@ -79,6 +80,27 @@ def _cleared_env():
 
 
 class LayoutTests(unittest.TestCase):
+    def test_locked_common_resolver_and_local_profile(self):
+        import hashlib
+        lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
+        entry = next(row for row in lock["files"] if row["destination"] == "taxolib/onto_path.py")
+        self.assertEqual(entry["repository"], "myon-bioinformatics/ONTO")
+        self.assertEqual(entry["source"], "ontolib/onto_path.py")
+        self.assertEqual(hashlib.sha256(Path(onto_path.__file__).read_bytes()).hexdigest(), entry["sha256"])
+        self.assertEqual(list(onto_path.ROOTS), ["ONTO"])
+        self.assertEqual(onto_path.ONTO_DIRNAME, "ONTO")
+
+    def test_dot_root_precedence_and_parent_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            own = root / "checkout"
+            own.mkdir()
+            marker = _touch(own / MARKER)
+            _touch(root / MARKER)
+            self.assertEqual(onto_path.infer_checkout(".", MARKER, own), own.resolve())
+            marker.unlink()
+            self.assertEqual(onto_path.infer_checkout(".", MARKER, own), root.resolve())
+
     def test_anchor_may_be_a_file_a_directory_or_omitted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
