@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
+from contextlib import contextmanager
 from pathlib import Path
 from runpy import run_path
 
@@ -22,22 +24,49 @@ run_command = _cli_args["run_command"]
 run_command_bytes = _cli_args["run_command_bytes"]
 
 
-def _ensure_checkouts(root: Path, onto_dir: Path, otl_dir: Path) -> tuple[bool, bool]:
-    cloned_onto = False
-    cloned_otl = False
-    if not onto_dir.exists():
-        run_command(Command(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)]), cwd=root, capture=False, check=True)
-        cloned_onto = True
-    if not otl_dir.exists():
-        workflow = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        match = re.search(r"ref:\s*([0-9a-f]{40})\s*# OTL_REPORT_COMMIT\b", workflow)
-        if not match:
-            raise ValueError("missing OTL_REPORT_COMMIT in .github/workflows/ci.yml")
-        run_command(Command(["git", "init", "-q", str(otl_dir)]), cwd=root, capture=False, check=True)
-        run_command(Command(["git", "fetch", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/OnTautoLogy", match[1]]), cwd=otl_dir, capture=False, check=True)
-        run_command(Command(["git", "checkout", "-q", "--detach", match[1]]), cwd=otl_dir, capture=False, check=True)
-        cloned_otl = True
-    return cloned_onto, cloned_otl
+def _report_commit(root: Path) -> str:
+    """Read the immutable report input revision from the project declaration."""
+    with (root / "pyproject.toml").open("rb") as stream:
+        project = tomllib.load(stream)
+    try:
+        commit = project["tool"]["taxontoy"]["reports"]["otl_commit"]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("missing tool.taxontoy.reports.otl_commit") from exc
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("report source requires a full lowercase commit SHA")
+    return commit
+
+
+@contextmanager
+def _report_checkout(root: Path, path: Path):
+    """Use the same clean, pinned OnTautoLogy source for check and update."""
+    commit = _report_commit(root)
+    if path.is_symlink():
+        raise ValueError("report source must not be a symlink")
+    created = not path.exists()
+    if created:
+        path.mkdir()
+    try:
+        if created:
+            for args in (
+                ["git", "init", "-q"],
+                ["git", "fetch", "-q", "--depth", "1",
+                 "https://github.com/myon-bioinformatics/OnTautoLogy", commit],
+                ["git", "checkout", "-q", "--detach", commit],
+            ):
+                run_command(Command(args), cwd=path, capture=False, check=True)
+        top = run_command_bytes(Command(["git", "rev-parse", "--show-toplevel"]), cwd=path)
+        head = run_command_bytes(Command(["git", "rev-parse", "HEAD"]), cwd=path)
+        if (Path(top.stdout.decode("utf-8").strip()).resolve() != path.resolve()
+                or head.stdout.decode("ascii").strip() != commit):
+            raise ValueError("report source checkout does not match the declared commit")
+        status = run_command_bytes(Command(["git", "status", "--porcelain", "--untracked-files=all"]), cwd=path)
+        if status.stdout:
+            raise ValueError("report source checkout is not clean")
+        yield path
+    finally:
+        if created:
+            shutil.rmtree(path)
 
 
 def _write_canonical_graph(payload: dict, destination: Path) -> None:
@@ -96,13 +125,18 @@ def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = 
     build_dir = root / "build"
     # Committed reports record input paths verbatim, so graphs are passed relative to the checkout.
     rel = Path(_rel(root, build_dir))
-    cloned_onto = cloned_otl = False
-    if update:
-        cloned_onto, cloned_otl = _ensure_checkouts(root, onto_path, otl_path)
+    cloned_onto = False
     env = os.environ.copy()
     env["ONTO_ROOT"] = env.get("ONTO_ROOT") or str(onto_path)
     try:
-        build_graphs(root, otl_path, build_dir)
+        if update and not onto_path.exists():
+            onto_path.mkdir()
+            cloned_onto = True
+            run_command(Command(["git", "clone", "-q", "--depth", "1",
+                                 "https://github.com/myon-bioinformatics/ONTO", str(onto_path)]),
+                        cwd=root, capture=False, check=True)
+        with _report_checkout(root, otl_path) as report_source:
+            build_graphs(root, report_source, build_dir)
         pairs: list[tuple[Path, Path]] = []
 
         def run_cli(args: list[str], output: Path, committed: Path) -> None:
@@ -128,8 +162,6 @@ def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = 
         if update:
             if cloned_onto and onto_path.exists():
                 shutil.rmtree(onto_path)
-            if cloned_otl and otl_path.exists():
-                shutil.rmtree(otl_path)
             if build_dir.exists():
                 shutil.rmtree(build_dir)
     return 0

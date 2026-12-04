@@ -136,7 +136,7 @@ uv run --no-project python -S -m unittest discover -s tests -v
 
 ## 固定したグラフとの差分
 
-`coverage.json`、`candidates.json`、`ranking-audit.json`、`ranking-concepts.json`、`ranking-cases.json` は、ONTO の main `674649f667e785112690077c0e9dfa69d698c2d6` と、OnTautoLogy の main `92f37ad54dcd41393bf3d72fa4276399dc019991` から作った報告です。`fixtures/repos/graph.json` と `repos-properties.json` は、上の実データから作ったリポジトリ関係のグラフと、性質の検査です。CI は同じ手順で作り直し、差分があれば失敗します。推移の成立と、宣言した非循環をグラフ上で証明することはここではありません。閉路の列挙は ONTO、サンプルのノード列は TopOntoLogy に残します。
+`coverage.json`、`candidates.json`、`ranking-audit.json`、`ranking-concepts.json`、`ranking-cases.json` は、ONTO の main と、`pyproject.toml` の `[tool.taxontoy.reports]` に固定した OnTautoLogy のコミットから再生成する報告です。通常 CI と follow-main は同じ宣言を読み、取得した checkout の SHA と作業ツリーを確認します。報告入力の固定 SHA は自動追従の対象ではありません。`fixtures/repos/graph.json` と `repos-properties.json` は、上の実データから作ったリポジトリ関係のグラフと、性質の検査です。CI は同じ手順で作り直し、差分があれば失敗します。推移の成立と、宣言した非循環をグラフ上で証明することはここではありません。閉路の列挙は ONTO、サンプルのノード列は TopOntoLogy に残します。
 
 Python 3.11 以降です（✅ 3.12 は SHA 照合で確認済み ／ 🧪 実装とテストは最新の 3.x ／ ⭐ 推奨: 最新の 3.x）。依存パッケージはありません。`since` は ASCII の `YYYY-MM-DD` だけです。テストは次です。テスト自身が行の実行を数えるため、プロセス内にトレーサを置きます。別のカバレッジ計測を同じプロセスに重ねると、プロセス内の行が数え漏れます。
 

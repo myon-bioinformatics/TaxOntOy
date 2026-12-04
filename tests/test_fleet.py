@@ -39,7 +39,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
-        # CI checks out ONTO and OnTautoLogy (as otl/) under the workspace (ci.yml); they are not this repo's sources
+        # CI and regeneration may stage ONTO and OnTautoLogy under the workspace; they are not this repo's sources
         self.assertEqual(fleet.check_no_vendor_package_imports(ROOT, skip=('ONTO', 'otl')), [])
 
 
@@ -86,6 +86,91 @@ class RegenerationContractTests(unittest.TestCase):
         self.assertNotIn("gh_audit/gh_audit.py", script)
         self.assertIn("unified_diff", script)
         self.assertIn('root / "coverage.json"', script)
+        self.assertNotIn("OTL_REPORT_COMMIT", workflow)
+        self.assertNotIn("repository: myon-bioinformatics/OnTautoLogy", workflow)
+        self.assertNotIn(".github/workflows/ci.yml", script)
+
+    def test_report_pin_is_independent_of_workflow_and_rejects_mutable_refs(self):
+        import tempfile
+        from scripts import ci_checks
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "pyproject.toml"
+            for pin in ("a" * 40, "main", "a" * 39, "A" * 40):
+                manifest.write_text('[tool.taxontoy.reports]\notl_commit = "' + pin + '"\n',
+                                    encoding="utf-8")
+                if pin == "a" * 40:
+                    self.assertEqual(ci_checks._report_commit(root), pin)
+                else:
+                    with self.assertRaises(ValueError):
+                        ci_checks._report_commit(root)
+            manifest.write_text("[project]\nname = 'fixture'\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing"):
+                ci_checks._report_commit(root)
+
+    def test_report_checkout_pins_real_git_and_cleans_failed_or_temporary_checkout(self):
+        import subprocess
+        import tempfile
+        from unittest.mock import patch
+        from scripts import ci_checks
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source"
+            source.mkdir()
+            def git(*args):
+                return ci_checks.run_command_bytes(
+                    ci_checks.Command(["git", *args]), cwd=source).stdout.decode("utf-8").strip()
+
+            git("init", "-q")
+            (source / "input.json").write_text("{}\n", encoding="utf-8")
+            git("add", "input.json")
+            git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                "commit", "-qm", "frozen input")
+            commit = git("rev-parse", "HEAD")
+            (root / "pyproject.toml").write_text(
+                '[tool.taxontoy.reports]\notl_commit = "' + commit + '"\n', encoding="utf-8")
+
+            with ci_checks._report_checkout(root, source) as checkout:
+                self.assertEqual(checkout, source)
+            self.assertTrue(source.exists())
+            (source / "input.json").write_text("changed\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not clean"):
+                with ci_checks._report_checkout(root, source):
+                    self.fail("dirty checkout accepted")
+            git("restore", "input.json")
+            (source / "untracked.py").touch()
+            with self.assertRaisesRegex(ValueError, "not clean"):
+                with ci_checks._report_checkout(root, source):
+                    self.fail("untracked source accepted")
+            (source / "untracked.py").unlink()
+            (source / "input.json").write_text("new revision\n", encoding="utf-8")
+            git("add", "input.json")
+            git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                "commit", "-qm", "new revision")
+            with self.assertRaisesRegex(ValueError, "declared commit"):
+                with ci_checks._report_checkout(root, source):
+                    self.fail("wrong revision accepted")
+
+            # Supply the frozen commit from a real local Git repository, without network.
+            target = root / "otl"
+            execute = ci_checks.run_command
+            def local_fetch(command, **kwargs):
+                args = [str(source) if arg == "https://github.com/myon-bioinformatics/OnTautoLogy"
+                        else arg for arg in command.argv]
+                return execute(ci_checks.Command(args), **kwargs)
+
+            with patch.object(ci_checks, "run_command", side_effect=local_fetch):
+                with ci_checks._report_checkout(root, target) as checkout:
+                    self.assertEqual((checkout / "input.json").read_text(encoding="utf-8"), "{}\n")
+            self.assertFalse(target.exists())
+            with patch.object(ci_checks, "run_command",
+                              side_effect=subprocess.CalledProcessError(1, ["git", "fetch"])):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    with ci_checks._report_checkout(root, target):
+                        self.fail("failed fetch accepted")
+            self.assertFalse(target.exists())
 
     def test_compare_or_update_fails_on_drift_and_updates_when_enabled(self):
         import tempfile

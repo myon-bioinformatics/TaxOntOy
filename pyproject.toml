@@ -18,3 +18,7 @@ packages = ["taxolib"]
 
 [tool.setuptools.package-data]
 taxolib = ["checkout-roots.json", "ONTO-LICENSE"]
+
+[tool.taxontoy.reports]
+# Immutable inputs for the committed coverage and ranking reports, not a moving vendor.
+otl_commit = "6a15abc273d4ce78bfd82d37d5be76daf89ca047"
