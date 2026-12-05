@@ -9,7 +9,6 @@ import argparse
 import ast
 import datetime
 import hashlib
-import importlib.util
 import json
 import re
 import sys
@@ -684,15 +683,13 @@ def _load_knowledgegraph(directory):
 
 
 def _load_onto_module(directory, name, required):
+    """Use the normal ONTO package identity and the existing checkout origin check."""
     path = Path(directory) / "ontolib" / (name + ".py")
+    qualified = "ontolib." + name
     try:
-        spec = importlib.util.spec_from_file_location("taxontoy_onto_" + name, path)
-        if spec is None or spec.loader is None:
-            raise ValueError(f"cannot load {path}")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    except ValueError:
-        raise
+        onto_path.install_root(directory)
+        onto_path.verify_origin(directory, (qualified,), onto_path.ONTO_ENV)
+        module = sys.modules[qualified]
     except Exception as error:
         raise ValueError(f"{path}: {error}") from None
     for attr in required:
