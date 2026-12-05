@@ -1,8 +1,8 @@
-"""Canonical checkout resolution for the ONTO family (standard library only).
+"""Internal checkout setup for existing ONTO-family consumers (stdlib only).
 
-This exact source is distributed through vendor.lock.json. The adjacent
-checkout-roots.json selects the required roots and whether ONTO is the local
-checkout. Consumers own only that profile, not a fork of the algorithms.
+Public ONTO functionality lives in onto.py and the domain modules in ontolib.
+This helper and its adjacent checkout-roots.json are private checkout wiring,
+not an independently offered API. Existing vendor locks record adopted copies.
 """
 from __future__ import annotations
 
