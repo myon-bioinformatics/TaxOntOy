@@ -223,6 +223,40 @@ class CanonicalCommandTests(unittest.TestCase):
                 mutant = source + '\nimport runpy as retired_probe\nretired_probe.run_path("vendor/cli_args.py")\n'
                 self.assertTrue(xprobe.python_call_references(mutant, **options))
 
+    def test_retired_loader_mutation_plan_is_bound_to_live_source(self):
+        probe = cli_args.load_vendored("taxontoy_xprobe", ROOT / "tests/xprobe.py")
+        source = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
+        options = {"names": ("runpy.run_path",),
+                   "argument_patterns": ("cli_args.py", "*/cli_args.py"),
+                   "resolve_imports": True}
+        context = {"source": source, "seed": 42, "count": 2,
+                   "replacements": [
+                       ("cli_args = load_cli_args()",
+                        'import runpy as retired_probe\ncli_args = retired_probe.run_path("vendor/cli_args.py")'),
+                       ("cli_args = load_cli_args()",
+                        'from runpy import run_path as retired_loader\ncli_args = retired_loader("vendor/cli_args.py")'),
+                   ]}
+
+        def accepts(text):
+            return not probe.python_call_references(text, **options)
+
+        receipt = probe.probe_reference_mutations(**context, check=accepts)
+        probe.verify_reference_mutation_receipt(receipt, context=context)
+        self.assertEqual(receipt["candidate_total"], 2)
+        self.assertEqual(receipt["detected"], 2, receipt)
+        self.assertTrue(receipt["passed"], receipt)
+        self.assertEqual(receipt, probe.probe_reference_mutations(**context, check=accepts))
+        with self.assertRaisesRegex(ValueError, "plan digest"):
+            probe.verify_reference_mutation_receipt(receipt, context=dict(context, count=3))
+        with self.assertRaisesRegex(ValueError, "plan digest"):
+            probe.verify_reference_mutation_receipt(
+                dict(receipt, plan_sha256="0" * 64), context=context)
+        partial_context = dict(context, count=1)
+        partial = probe.probe_reference_mutations(**partial_context, check=accepts)
+        probe.verify_reference_mutation_receipt(partial, context=partial_context)
+        self.assertEqual(partial["selected_count"], 1)
+        self.assertFalse(partial["passed"], partial)
+
     def test_report_graph_ignores_unrelated_loaded_ontautology(self):
         import json
         import sys
