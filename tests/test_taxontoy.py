@@ -800,8 +800,9 @@ class CoveragePathTests(unittest.TestCase):
 
         directory = Path(self.onto).resolve()
         with mock.patch.object(sys, "path", list(sys.path)):
+            loaded = taxontoy._load_knowledgegraph(directory)
             from ontolib import knowledgegraph
-            self.assertIs(taxontoy._load_knowledgegraph(directory), knowledgegraph)
+            self.assertIs(loaded, knowledgegraph)
             self.assertIs(taxontoy._load_knowledgegraph(directory), knowledgegraph)
             self.assertNotIn("taxontoy_onto_knowledgegraph", sys.modules)
             wrong = types.ModuleType("ontolib.knowledgegraph")
@@ -826,9 +827,10 @@ class CoveragePathTests(unittest.TestCase):
             (directory / "ontolib").mkdir(exist_ok=True)
             (directory / "ontolib/__init__.py").touch()
             (directory / "ontolib/knowledgegraph.py").write_text("x = 1\n", encoding="utf-8")
-            with mock.patch.object(onto_path, "verify_origin", side_effect=Boom()):
-                with self.assertRaises(Boom):
-                    taxontoy._load_knowledgegraph(directory)
+            with mock.patch.object(sys, "path", list(sys.path)):
+                with mock.patch.object(onto_path, "verify_origin", side_effect=Boom()):
+                    with self.assertRaises(Boom):
+                        taxontoy._load_knowledgegraph(directory)
             with mock.patch.object(onto_path, "bind", side_effect=Boom()):
                 with self.assertRaises(Boom):
                     taxontoy._onto_root(directory)
