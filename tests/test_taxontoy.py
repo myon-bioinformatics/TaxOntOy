@@ -794,31 +794,28 @@ class CoveragePathTests(unittest.TestCase):
             self.assertEqual(broken.stderr.count("\n"), 1)
             self.assertIn("knowledgegraph.py", broken.stderr)
 
-    def test_load_knowledgegraph_rejects_a_spec_without_a_loader(self):
-        import importlib.util
+    def test_load_knowledgegraph_uses_one_canonical_module(self):
         from unittest import mock
+        import types
 
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
-            (directory / "ontolib").mkdir(exist_ok=True)
-            (directory / "ontolib/__init__.py").touch()
-            (directory / "ontolib/knowledgegraph.py").write_text("# placeholder\n", encoding="utf-8")
-            with mock.patch.object(importlib.util, "spec_from_file_location", return_value=None):
-                with self.assertRaisesRegex(ValueError, "cannot load"):
+        directory = Path(self.onto).resolve()
+        with mock.patch.object(sys, "path", list(sys.path)):
+            from ontolib import knowledgegraph
+            self.assertIs(taxontoy._load_knowledgegraph(directory), knowledgegraph)
+            self.assertIs(taxontoy._load_knowledgegraph(directory), knowledgegraph)
+            self.assertNotIn("taxontoy_onto_knowledgegraph", sys.modules)
+            wrong = types.ModuleType("ontolib.knowledgegraph")
+            wrong.__file__ = str(directory / "unexpected" / "knowledgegraph.py")
+            with mock.patch.dict(sys.modules, {"ontolib.knowledgegraph": wrong}):
+                with self.assertRaisesRegex(ValueError, "ONTO_ROOT"):
                     taxontoy._load_knowledgegraph(directory)
-            spec = mock.Mock()
-            spec.loader = None
-            with mock.patch.object(importlib.util, "spec_from_file_location", return_value=spec):
-                with self.assertRaisesRegex(ValueError, "cannot load"):
+
+            # A missing public capability is an error even when the source origin is correct.
+            with mock.patch.object(knowledgegraph, "relation_cycles", None):
+                with self.assertRaisesRegex(ValueError, "has no relation_cycles"):
                     taxontoy._load_knowledgegraph(directory)
-            (directory / "ontolib").mkdir(exist_ok=True)
-            (directory / "ontolib/__init__.py").touch()
-            (directory / "ontolib/knowledgegraph.py").write_text("def (\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "knowledgegraph.py"):
-                taxontoy._load_knowledgegraph(directory)
 
     def test_unmatched_exceptions_propagate(self):
-        import importlib.util
         from unittest import mock
 
         class Boom(BaseException):
@@ -829,7 +826,7 @@ class CoveragePathTests(unittest.TestCase):
             (directory / "ontolib").mkdir(exist_ok=True)
             (directory / "ontolib/__init__.py").touch()
             (directory / "ontolib/knowledgegraph.py").write_text("x = 1\n", encoding="utf-8")
-            with mock.patch.object(importlib.util, "spec_from_file_location", side_effect=Boom()):
+            with mock.patch.object(onto_path, "verify_origin", side_effect=Boom()):
                 with self.assertRaises(Boom):
                     taxontoy._load_knowledgegraph(directory)
             with mock.patch.object(onto_path, "bind", side_effect=Boom()):
