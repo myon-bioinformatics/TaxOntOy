@@ -205,7 +205,7 @@ class CanonicalCommandTests(unittest.TestCase):
         self.assertIs(cli_args.load_vendored("taxontoy_ci_checks",
                                              ROOT / "scripts/ci_checks.py"), ci_checks)
         with patch.dict(sys.modules, {"taxontoy_cli_args": SimpleNamespace(__file__=__file__)}):
-            with self.assertRaisesRegex(ImportError, "different source"):
+            with self.assertRaisesRegex(ImportError, "another source"):
                 load_cli_args()
 
     def test_retired_loader_reintroduction_is_detected(self):
