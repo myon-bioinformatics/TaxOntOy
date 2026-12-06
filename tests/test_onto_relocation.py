@@ -103,6 +103,30 @@ class OntoRelocationTests(unittest.TestCase):
                 launcher.write_bytes(source)
             self.assertEqual(launcher.read_bytes(), source)
 
+            # A compiler-invalid source or rename candidate is a plan error,
+            # not observed coupling. No baseline or candidate may execute.
+            calls = []
+            def unexpected(*args):
+                calls.append(args)
+                return b"unexpected"
+
+            with self.assertRaisesRegex(ValueError, "rename candidate does not compile"):
+                xprobe.relocation_probe(
+                    stage, layout, observe=unexpected,
+                    python_renames={"taxontoy.py": {"_load_onto_module": "__debug__"}})
+            self.assertEqual(calls, [])
+            self.assertEqual(launcher.read_bytes(), source)
+            invalid = source + b"\nreturn 1\n"
+            try:
+                launcher.write_bytes(invalid)
+                with self.assertRaisesRegex(ValueError, "rename source does not compile"):
+                    xprobe.relocation_probe(stage, layout, observe=unexpected,
+                                             python_renames=rename)
+                self.assertEqual(calls, [])
+                self.assertEqual(launcher.read_bytes(), invalid)
+            finally:
+                launcher.write_bytes(source)
+
             # The old layout by itself must not be accepted.
             result = xprobe.relocation_probe(stage, layout, observe=observe,
                                       delete_files=["ONTO/ontolib/knowledgegraph.py"])
