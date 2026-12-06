@@ -105,6 +105,58 @@ def fixture_graphs():
     }
 
 
+class TaxonomyRelationSeparationTests(unittest.TestCase):
+    def test_shared_concept_and_execution_dependency_are_independent(self):
+        """Use TaxOntOy vocabulary and ONTO traversal without a new graph engine."""
+        table = json.loads(TABLE.read_text(encoding="utf-8"))
+        self.assertEqual(taxontoy.validate_document(table), [])
+        hierarchy = {name for name, kind in table["concepts"].items()
+                     if kind == "hierarchy"}
+        dependency = {name for name, kind in table["audit"].items()
+                      if kind == "dependency"}
+        self.assertEqual(hierarchy, {"narrower"})
+        self.assertEqual(dependency, {"dependsOn"})
+
+        root = require_onto()
+        knowledgegraph = taxontoy._load_knowledgegraph(root)
+        typed_graph = taxontoy._load_onto_module(root, "typed_graph", ("Graph",))
+        graph = typed_graph.Graph()
+        for node in ("verification", "static", "distribution", "source_identity", "build"):
+            graph.add(node, "Concept")
+        for parent, child in (
+            ("verification", "static"),
+            ("verification", "distribution"),
+            ("static", "source_identity"),
+            ("distribution", "source_identity"),
+        ):
+            graph.link(parent, "narrower", child)
+        graph.link("source_identity", "dependsOn", "build")
+        graph.validate()
+
+        # A shared narrower concept is visited once, without crossing the
+        # execution dependency into the build concept.
+        self.assertEqual(graph.traverse("verification", hierarchy),
+                         ["static", "distribution", "source_identity"])
+        self.assertEqual(graph.traverse("source_identity", hierarchy, direction="in"),
+                         ["static", "distribution", "verification"])
+        self.assertEqual(graph.traverse("source_identity", dependency), ["build"])
+        self.assertEqual(graph.out("verification", "narrower"), ["static", "distribution"])
+
+        def order(relations):
+            return knowledgegraph.topological_order([
+                {"source": source, "target": target}
+                for source, relation, target in graph.edges if relation in relations
+            ])
+
+        self.assertIsNone(order(hierarchy)["cycle"])
+        self.assertIsNone(order(dependency)["cycle"])
+        graph.link("build", "dependsOn", "source_identity")
+        self.assertIsNotNone(order(dependency)["cycle"])
+        self.assertIsNone(order(hierarchy)["cycle"])
+        graph.link("source_identity", "narrower", "verification")
+        self.assertIsNotNone(order(hierarchy)["cycle"])
+
+
 class CheckedInTableTests(unittest.TestCase):
     def test_piped_table_preserves_validation_and_hash(self):
         text = json.dumps(minimal_table(), ensure_ascii=False) + " "
