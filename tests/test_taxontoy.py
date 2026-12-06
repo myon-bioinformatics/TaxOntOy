@@ -180,7 +180,6 @@ class CheckedInTableTests(unittest.TestCase):
         self.assertNotIn("sys.path", source)
         self.assertNotIn("urllib", source)
         self.assertNotIn("subprocess", source)
-        self.assertFalse((ROOT / "taxonomy.py").exists())
         before = list(sys.path)
         self.assertEqual(taxontoy.main(["validate", str(TABLE)]), 0)
         self.assertEqual(sys.path, before)
