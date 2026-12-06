@@ -172,7 +172,7 @@ class CheckedInTableTests(unittest.TestCase):
         with (ROOT / "pyproject.toml").open("rb") as handle:
             project = tomllib.load(handle)["project"]
         self.assertEqual(project["version"], taxontoy.__version__)
-        self.assertEqual(project["requires-python"], ">=3.11")
+        self.assertEqual(project["requires-python"], ">=3.12")
         self.assertEqual(project["scripts"]["taxontoy"], "taxontoy:main")
 
     def test_entry_point_does_not_search_or_modify_import_path(self):
