@@ -1,4 +1,4 @@
-"""Exercise the actual CLI after deleting obsolete ONTO paths in xprobe snapshots."""
+"""Exercise the actual CLI under deletion, relocation and name mutations."""
 import json
 import os
 import shutil
@@ -46,14 +46,17 @@ class OntoRelocationTests(unittest.TestCase):
             layout = {name: name for name in names}
 
             def observe(workspace, placements):
-                env = {k: v for k, v in os.environ.items() if k not in
-                       ("ONTO_ROOT", "ONTO_CHECKOUT", "PYTHONPATH", "PYTHONHOME")}
+                env = cli_args.build_env({
+                    **{key: os.environ[key] for key in ("SystemRoot", "WINDIR")
+                       if key in os.environ},
+                    "TMP": str(workspace), "TEMP": str(workspace), "TMPDIR": str(workspace),
+                }, inherit=False)
                 results = []
                 for command in (args, ["structure", "structure.json", "--onto-root", "ONTO"]):
                     result = cli_args.run_command_bytes(cli_args.Command([
-                        sys.executable, "-E", "-s", "-S",
+                        sys.executable, "-E", "-s", "-S", "-B", "-X", "utf8",
                         str(placements["taxontoy.py"]), *command]), cwd=workspace, env=env,
-                        timeout=30)
+                        timeout=30, max_output_bytes=1_000_000)
                     self.assertTrue(json.loads(result.stdout)["ok"])
                     results.append(result.stdout)
                 return b"\n".join(results)
@@ -63,6 +66,42 @@ class OntoRelocationTests(unittest.TestCase):
             self.assertEqual(result["baseline_sha256"], result["candidate_sha256"])
             self.assertTrue(result["candidate_attempted"])
             self.assertEqual(result["mutation_plan"]["files_removed"], 3)
+
+            # The public CLI and its JSON are unchanged by an internal name
+            # mutation, even when the launcher itself changes file name.
+            launcher = stage / "taxontoy.py"
+            source = launcher.read_bytes()
+            rename = {"taxontoy.py": {"_load_onto_module": "_probe_onto_module"}}
+            moved = dict(layout, **{"taxontoy.py": "probe_taxontoy.py"})
+            for trial, paths in ((layout, 0), (moved, 1)):
+                with self.subTest(relative_paths_changed=paths):
+                    report = xprobe.relocation_probe(stage, trial, observe=observe,
+                                                     python_renames=rename)
+                    self.assertEqual(report["status"], "pass", report)
+                    self.assertTrue(report["candidate_attempted"])
+                    self.assertEqual(report["baseline_sha256"], result["baseline_sha256"])
+                    self.assertEqual(report["baseline_sha256"], report["relocated_sha256"])
+                    self.assertEqual(report["mutation_plan"]["contents_changed"], 1)
+                    self.assertEqual(report["mutation_plan"]["relative_paths_changed"], paths)
+                    self.assertEqual(launcher.read_bytes(), source)
+
+            # Inject a realistic dynamic lookup at one actual CLI call site.
+            # The baseline still works; the name mutation leaves the string
+            # intact, and the structure command must then fail.
+            call = b'_load_onto_module(root, "ontology", ("violations",))'
+            dynamic = b'globals()["_load_onto_module"](root, "ontology", ("violations",))'
+            self.assertEqual(source.count(call), 1)
+            try:
+                launcher.write_bytes(source.replace(call, dynamic))
+                injected = xprobe.relocation_probe(stage, layout, observe=observe,
+                                                       python_renames=rename)
+                self.assertTrue(injected["candidate_attempted"], injected)
+                self.assertEqual(injected["baseline_sha256"], result["baseline_sha256"])
+                self.assertEqual(injected["status"], "relocated_failed", injected)
+                self.assertEqual(injected["mutation_plan"]["contents_changed"], 1)
+            finally:
+                launcher.write_bytes(source)
+            self.assertEqual(launcher.read_bytes(), source)
 
             # The old layout by itself must not be accepted.
             result = xprobe.relocation_probe(stage, layout, observe=observe,
