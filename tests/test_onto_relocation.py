@@ -122,6 +122,12 @@ class OntoRelocationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "rename source does not compile"):
                     xprobe.relocation_probe(stage, layout, observe=unexpected,
                                              python_renames=rename)
+                # A deletion plan must reject the same invalid real launcher
+                # even when the observer would never import the source.
+                with self.assertRaisesRegex(ValueError, "deletion source does not compile"):
+                    xprobe.relocation_probe(
+                        stage, layout, observe=unexpected,
+                        python_deletions={"taxontoy.py": ["_load_onto_module"]})
                 self.assertEqual(calls, [])
                 self.assertEqual(launcher.read_bytes(), invalid)
             finally:
