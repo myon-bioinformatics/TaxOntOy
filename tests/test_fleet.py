@@ -71,7 +71,8 @@ class SharedJUnitHandoffTests(unittest.TestCase):
         collector = fleet.workflow_job(ROOT, "failure-identity")
         for expected in ("needs: [test, actionlint, python-result-parity, follow-main]", "if: ${{ !cancelled() }}",
                          "producer-failed: ${{ contains(needs.*.result, 'failure') }}",
-                         "commit-sha: ${{ github.sha }}", "junit-py3.x/junit.xml",
+                         "commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || github.sha }}",
+                         "junit-py3.x/junit.xml",
                          "reusable-junit-identity.yml@main", "contents: read", "actions: read"):
             self.assertIn(expected, collector)
         self.assertNotIn(": write", collector)
