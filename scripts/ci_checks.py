@@ -105,11 +105,13 @@ def build_graphs(root: Path, otl_dir: Path, build_dir: Path) -> None:
 
     report = cli_args.load_vendored("taxontoy_report_" + _report_commit(root),
                                     otl_dir / "ontautology.py")
-    corpus = json.loads((otl_dir / "examples/concepts-20261115.json").read_text(encoding="utf-8"))
+    ledger = otl_dir / "examples/concepts.jsonl"
+    corpus_id = "concepts-20261115"
+    corpus = report.read_concept_corpora(ledger)[corpus_id]
     _write_canonical_graph(report.concept_edges(corpus), build_dir / "concepts.json")
 
     cases = cli_args.run_command_bytes(cli_args.Command([sys.executable, "-S", str(otl_dir / "tools/tautology.py"), "cases",
-                  str(otl_dir / "examples/concepts-20261115.json"), "--graph"]), cwd=root, allowed_codes=(0, 2))
+                  f"{ledger}#{corpus_id}", "--graph"]), cwd=root, allowed_codes=(0, 2))
     _write_canonical_graph(json.loads(cases.stdout), build_dir / "cases.json")
 
 
