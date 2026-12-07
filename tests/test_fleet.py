@@ -271,9 +271,13 @@ class CanonicalCommandTests(unittest.TestCase):
                 encoding="utf-8")
             otl = root / "otl"
             (otl / "examples").mkdir(parents=True)
-            (otl / "examples/concepts-20261115.json").write_text("{}", encoding="utf-8")
+            ledger = otl / "examples/concepts.jsonl"
+            ledger.write_text('{"id":"concepts-20261115","document":{"record":"pinned"}}\n', encoding="utf-8")
             (otl / "ontautology.py").write_text(
-                "def concept_edges(corpus):\n    return {'nodes': [{'id': 'pinned'}], 'edges': []}\n",
+                "import json\n"
+                "def read_concept_corpora(path):\n"
+                "    return {row['id']: row['document'] for row in map(json.loads, path.read_text().splitlines())}\n"
+                "def concept_edges(corpus):\n    return {'nodes': [{'id': corpus['record']}], 'edges': []}\n",
                 encoding="utf-8")
             decoy = SimpleNamespace(concept_edges=lambda _: self.fail("loaded unrelated OnTautoLogy"))
             name = "taxontoy_report_" + "e" * 40
@@ -282,8 +286,9 @@ class CanonicalCommandTests(unittest.TestCase):
             try:
                 with patch.dict(sys.modules, {"ontautology": decoy}), patch.object(
                     cli_args, "run_command_bytes", return_value=SimpleNamespace(stdout=b'{"nodes":[],"edges":[]}'),
-                ):
+                ) as run:
                     ci_checks.build_graphs(root, otl, root / "build")
+                    self.assertIn(f"{ledger}#concepts-20261115", run.call_args.args[0].argv)
                     data = json.loads((root / "build/concepts.json").read_text(encoding="utf-8"))
                     self.assertEqual(data["nodes"], [{"id": "pinned"}])
                     self.assertIs(sys.modules["ontautology"], decoy)
