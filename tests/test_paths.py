@@ -302,7 +302,7 @@ class CliResolutionTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, (args, result.stderr))
             self.assertNotIn("Traceback", result.stderr)
             self.assertNotIn("ONTO_ROOT", result.stderr)
-        validated = run(["validate", "--json"], env=env)
+        validated = run(["validate", "--json", "--", str(ROOT / "otl-relations.json")], env=env)
         self.assertEqual(validated.returncode, 0, validated.stderr)
         self.assertTrue(json.loads(validated.stdout)["ok"])
 
@@ -379,7 +379,7 @@ class CliResolutionTests(unittest.TestCase):
             self.assertIn(str(bad.resolve()), stuck.stderr)
             self.assertNotIn("Traceback", stuck.stderr)
             chosen = run(
-                ["coverage", str(table), "--onto-root", str(good), "--format", "json", *graph_args],
+                ["coverage", str(table), f"--onto-root={good}", "--format", "json", *graph_args],
                 env=env,
             )
             self.assertEqual(chosen.returncode, 0, chosen.stderr)
