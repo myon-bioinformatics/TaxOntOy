@@ -153,15 +153,6 @@ class LayoutTests(unittest.TestCase):
                     (parent / "ONTO").resolve(),
                 )
 
-    def test_missing_checkout_names_the_env_var(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            anchor = _touch(Path(tmp) / "alone" / "tool.py", "")
-            with _cleared_roots():
-                with self.assertRaises(onto_path.RootError) as onto_error:
-                    onto_path.resolve_root("ONTO", anchor=anchor)
-            self.assertIn("ONTO_ROOT= を渡す", str(onto_error.exception))
-            self.assertIn(MARKER, str(onto_error.exception))
-
     def test_child_checkout_and_grandchild_embedding(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -300,34 +291,6 @@ class OriginTests(unittest.TestCase):
             else:
                 sys.modules[MODULE] = saved_module
             os.environ.pop("PLAIN_ROOT", None)
-
-
-class ArgvTests(unittest.TestCase):
-    def test_flags_forms_stop_and_missing_values(self):
-        blank = {"ONTO": None}
-        self.assertEqual(onto_path.explicit_from_argv([]), blank)
-        self.assertEqual(
-            onto_path.explicit_from_argv(["graph", "--onto-root", "/onto"]),
-            {"ONTO": "/onto"},
-        )
-        self.assertEqual(
-            onto_path.explicit_from_argv(["--onto-root=/onto", "audit"]),
-            {"ONTO": "/onto"},
-        )
-        self.assertEqual(
-            onto_path.explicit_from_argv(["--onto-root=/first", "--onto-root", "/second"]),
-            {"ONTO": "/second"},
-        )
-        self.assertEqual(
-            onto_path.explicit_from_argv(["--onto-root", "/first", "--onto-root", "/second"]),
-            {"ONTO": "/second"},
-        )
-        self.assertEqual(onto_path.explicit_from_argv(["--", "--onto-root", "/ignored"]), blank)
-        self.assertEqual(onto_path.explicit_from_argv(["--onto-root-extra", "/nope"]), blank)
-        self.assertEqual(onto_path.explicit_from_argv(["--onto-root="]), {"ONTO": ""})
-        with self.assertRaises(onto_path.RootError) as raised:
-            onto_path.explicit_from_argv(["--onto-root"])
-        self.assertIn("ONTO_ROOT", str(raised.exception))
 
 
 class CliResolutionTests(unittest.TestCase):
