@@ -99,12 +99,15 @@ def _parse_json(text):
     return json.loads(text, object_pairs_hook=pairs)
 
 
-def _load_json(path):
-    return _parse_json(Path(path).read_text(encoding="utf-8"))
+def _read_json(path):
+    raw = Path(path).read_bytes()
+    return _parse_json(raw.decode("utf-8")), {"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def _read_table(path):
-    raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
+    if path != "-":
+        return _read_json(path)
+    raw = sys.stdin.buffer.read()
     return _parse_json(raw.decode("utf-8")), {"path": path, "sha256": hashlib.sha256(raw).hexdigest()}
 
 
@@ -1043,7 +1046,7 @@ def _provenance(row):
 
 
 def _manifest_rows(path):
-    data = _load_json(path)
+    data, receipt = _read_json(path)
     if not isinstance(data, dict) or not isinstance(data.get("sources"), list) or not data["sources"]:
         raise ValueError("manifest must be an object with a non-empty sources array")
     root = Path(path).resolve().parent
@@ -1078,7 +1081,7 @@ def _manifest_rows(path):
             "repo": item["repo"],
             "role": item["role"],
         })
-    return rows
+    return rows, receipt
 
 
 def _prefix_rows(rows):
@@ -1385,17 +1388,20 @@ def build_repo_graph(rows):
 
 
 def _graph_from_manifest(path):
-    rows = _manifest_rows(path)
-    loaded = []
+    rows, receipt = _manifest_rows(path)
+    loaded, inputs = [], [receipt]
     for row in rows:
+        raw = row["full"].read_bytes()
+        inputs.append({"path": row["input_path"], "sha256": hashlib.sha256(raw).hexdigest()})
         loaded.append({
             "commit": row["commit"],
             "path": row["path"],
             "repo": row["repo"],
             "role": row["role"],
-            "text": row["full"].read_text(encoding="utf-8"),
+            "text": raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"),
         })
-    return build_repo_graph(loaded), [path, *(row["input_path"] for row in rows)]
+        del raw
+    return build_repo_graph(loaded), inputs
 
 
 def _holder_path(edge):
@@ -1600,7 +1606,7 @@ def _audit_pin(item, result, fallback_source):
 
 
 def _read_pin_audit(path, source):
-    data = _load_json(path)
+    data, receipt = _read_json(path)
     if not isinstance(data, dict) or data.get("schema") != PIN_AUDIT_SCHEMA:
         raise ValueError(f"{path}: expected {PIN_AUDIT_SCHEMA}")
     results = data.get("results")
@@ -1623,7 +1629,7 @@ def _read_pin_audit(path, source):
                 skipped += 1
                 continue
             pins.append(record)
-    return pins, skipped
+    return pins, skipped, receipt
 
 
 def reconcile_pins(too_pins, audit_pins):
@@ -1666,10 +1672,10 @@ def reconcile_pins(too_pins, audit_pins):
 
 
 def _read_edge_graph(path):
-    data = _load_json(path)
+    data, receipt = _read_json(path)
     if not isinstance(data, dict) or not isinstance(data.get("edges"), list):
         raise ValueError(f"{path}: graph JSON must be an object with an edges array")
-    return data
+    return data, receipt
 
 
 def _opt_path(value):
@@ -1696,11 +1702,8 @@ def _display_path(path):
         return resolved.as_posix()
 
 
-def _inputs(paths, *observed):
-    rows = [{"path": path, "sha256": _sha256(path)} for path in paths]
-    rows.extend(observed)
-    rows.sort(key=lambda item: item["path"])
-    return rows
+def _inputs(*observed):
+    return sorted(observed, key=lambda item: item["path"])
 
 
 def _dump(payload):
@@ -1952,7 +1955,7 @@ def _validate_payload(table_input, data, errors):
 def _parse_graphs(values):
     graphs = {wave: [] for wave in WAVES}
     types = {wave: {} for wave in WAVES}
-    seen = set()
+    seen = {}
     for value in values:
         wave, sep, path = value.partition("=")
         path = path.strip()
@@ -1960,8 +1963,7 @@ def _parse_graphs(values):
             raise ValueError("use --graph audit|concepts|cases=PATH")
         if path in seen:
             raise ValueError(f"duplicate graph path: {path}")
-        seen.add(path)
-        data = _load_json(path)
+        data, seen[path] = _read_json(path)
         if not isinstance(data, dict) or not isinstance(data.get("edges"), list):
             raise ValueError(f"{path}: graph JSON must be an object with an edges array")
         graphs[wave].extend(data["edges"])
@@ -1969,7 +1971,7 @@ def _parse_graphs(values):
     missing = [wave for wave in WAVES if not graphs[wave]]
     if missing:
         raise ValueError("missing graph for " + ", ".join(missing))
-    return graphs, types, sorted(seen)
+    return graphs, types, list(seen.values())
 
 
 def classify_structure(graph, root):
@@ -2105,7 +2107,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "structure":
-            payload = classify_structure(_load_json(args.graph), _onto_root(args.onto_root))
+            payload = classify_structure(_parse_json(Path(args.graph).read_text(encoding="utf-8")), _onto_root(args.onto_root))
             _emit(_dump(payload), args.output)
             return 0 if payload["ok"] else 1
         fmt = _format(args)
@@ -2117,7 +2119,7 @@ def main(argv=None):
                 "command": "graph",
                 "edges": built["edges"],
                 "errors": [],
-                "inputs": _inputs(inputs),
+                "inputs": _inputs(*inputs),
                 "mapping": built["mapping"],
                 "nodes": built["nodes"],
                 "ok": True,
@@ -2142,15 +2144,13 @@ def main(argv=None):
             graph_path = _clean(args.graph)
             if not graph_path:
                 raise ValueError("pass the graph path")
-            graph = _load_json(graph_path)
-            if not isinstance(graph, dict) or not isinstance(graph.get("edges"), list):
-                raise ValueError(f"{graph_path}: graph JSON must be an object with an edges array")
+            graph, graph_input = _read_edge_graph(graph_path)
             ranked = rank_unclassified(data, graph["edges"], args.profile)
             payload = {
                 "command": "rank-unclassified",
                 "counts": ranked["counts"],
                 "errors": [],
-                "inputs": _inputs([graph_path], table_input),
+                "inputs": _inputs(graph_input, table_input),
                 "nameless": ranked["nameless"],
                 "ok": True,
                 "profile": args.profile,
@@ -2168,17 +2168,17 @@ def main(argv=None):
                 node_types = _node_types(built["nodes"])
                 input_paths = inputs
             else:
-                document = _read_edge_graph(graph_path)
+                document, graph_input = _read_edge_graph(graph_path)
                 edges = document["edges"]
                 node_types = _node_types(document.get("nodes"))
-                input_paths = [graph_path]
+                input_paths = [graph_input]
             violations, skipped = property_violations(data, edges, node_types)
             payload = {
                 "command": "properties",
                 "counts": _relation_counts(edges),
                 "double_distribution": _double_distribution(violations),
                 "errors": [],
-                "inputs": _inputs(input_paths, table_input),
+                "inputs": _inputs(*input_paths, table_input),
                 "ok": not violations,
                 "skipped": skipped,
                 "tool": "taxontoy",
@@ -2199,13 +2199,14 @@ def main(argv=None):
             if manifest:
                 built, inputs = _graph_from_manifest(manifest)
                 edges = built["edges"]
-                input_paths = [audit_path, *inputs]
+                input_paths = inputs
             else:
-                document = _read_edge_graph(graph_path)
+                document, graph_input = _read_edge_graph(graph_path)
                 edges = document["edges"]
-                input_paths = [audit_path, graph_path]
+                input_paths = [graph_input]
             too_pins, too_skipped = _workflow_pin_records(data, edges)
-            audit_pins, audit_skipped = _read_pin_audit(audit_path, source)
+            audit_pins, audit_skipped, audit_input = _read_pin_audit(audit_path, source)
+            input_paths = [audit_input, *input_paths]
             diff = reconcile_pins(too_pins, audit_pins)
             differed = bool(diff["only_taxontoy"] or diff["only_pin_audit"] or diff["different_sha"])
             payload = {
@@ -2213,7 +2214,7 @@ def main(argv=None):
                 "counts": {key: len(diff[key]) for key in ("different_sha", "only_pin_audit", "only_taxontoy", "same")},
                 "different_sha": diff["different_sha"],
                 "errors": [],
-                "inputs": _inputs(input_paths, table_input),
+                "inputs": _inputs(*input_paths, table_input),
                 "ok": not differed,
                 "only_pin_audit": diff["only_pin_audit"],
                 "only_taxontoy": diff["only_taxontoy"],
@@ -2227,7 +2228,7 @@ def main(argv=None):
             if differed and args.strict:
                 return 2
             return 0 if payload["ok"] else 1
-        graphs, types, graph_paths = _parse_graphs(args.graph)
+        graphs, types, graph_inputs = _parse_graphs(args.graph)
         if args.command == "candidates":
             waves = {}
             report_errors = []
@@ -2246,7 +2247,7 @@ def main(argv=None):
             payload = {
                 "command": "candidates",
                 "errors": sorted(set(report_errors)),
-                "inputs": _inputs(graph_paths, table_input),
+                "inputs": _inputs(*graph_inputs, table_input),
                 "ok": not report_errors,
                 "tool": "taxontoy",
                 "version": __version__,
@@ -2261,7 +2262,7 @@ def main(argv=None):
         payload = {
             "command": "coverage",
             "errors": cover_errors,
-            "inputs": _inputs(graph_paths, table_input),
+            "inputs": _inputs(*graph_inputs, table_input),
             "ok": not cover_errors,
             "onto": {"path": _display_path(marker), "sha256": _sha256(marker)},
             "tool": "taxontoy",

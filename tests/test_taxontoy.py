@@ -2268,7 +2268,7 @@ class RepoRelationTests(unittest.TestCase):
                 },
             }
             write_json(tmp, "heads.json", heads)
-            rows = taxontoy._manifest_rows(str(_write_manifest(tmp, [
+            rows, _ = taxontoy._manifest_rows(str(_write_manifest(tmp, [
                 _source("hub", _SHA_A, "heads.json", "heads", "heads.json"),
             ])))
             loaded = [{**row, "text": Path(row["full"]).read_text(encoding="utf-8")} for row in rows]
@@ -2367,7 +2367,7 @@ class RepoRelationTests(unittest.TestCase):
                 _source("hub", _SHA_A, ".github/workflows/ci.yml", "workflow", "ci.yml"),
             ])
             rows = []
-            for row in taxontoy._manifest_rows(str(manifest)):
+            for row in taxontoy._manifest_rows(str(manifest))[0]:
                 rows.append({**row, "text": Path(row["full"]).read_text(encoding="utf-8")})
             records = taxontoy._prefix_rows(rows)
             self.assertEqual(taxontoy._lock_holder(rows[1], records), "hub")
@@ -2566,6 +2566,28 @@ class RepoRelationTests(unittest.TestCase):
 
 
 class ReviewFixTests(unittest.TestCase):
+    def test_graph_receipts_share_the_parsed_bytes(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "heads.json"
+            source.write_bytes(b'{"heads":{"hub/child":{"optional":{"subtree_prefix":"child"}}}}\r\n')
+            manifest = _write_manifest(root, [
+                _source("hub", _SHA_A, "heads.json", "heads", "heads.json"),
+            ])
+            expected = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in (source, manifest)}
+            reads = []
+            original = Path.open
+            def opened(path, *args, **kwargs):
+                if str(path) in expected:
+                    reads.append(str(path))
+                return original(path, *args, **kwargs)
+            with mock.patch.object(Path, "open", opened):
+                built, receipts = taxontoy._graph_from_manifest(str(manifest))
+                self.assertTrue(built["edges"])
+                self.assertEqual({row["path"]: row["sha256"] for row in receipts}, expected)
+                self.assertEqual(reads, [str(manifest), str(source)])
+
     def test_manifest_symlinks_cannot_escape_the_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -4092,7 +4114,7 @@ def _read_pin_audit_from(module, payload, source):
     with tempfile.TemporaryDirectory(prefix="pin-audit-") as directory:
         path = Path(directory) / "audit.json"
         path.write_text(json.dumps(payload), encoding="utf-8")
-        return module._read_pin_audit(path, source)
+        return module._read_pin_audit(path, source)[:2]
 
 
 def _v3_snapshot(module):
