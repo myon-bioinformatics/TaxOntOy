@@ -193,4 +193,4 @@ TaxOntOy が利用する機能は、ONTO の `ontolib/knowledgegraph.py` にあ�
 
 ## 分岐計測の提供元
 
-`tests/branch_trace.py` は xprobe の `scripts/branch_trace.py` を `vendor.lock.json` に記録した正規部品です。対象ファイルの選択と合算、合格基準は TaxOntOy が所有します。OnTautoLogy 経由では取得しません。
+`tests/branch_trace.py` は xprobe の `scripts/branch_trace.py` を `vendor.lock.json` に記録した正規部品です。TaxOntOy の網羅検査は自分が所有する `taxontoy.py` と `conftest.py` を対象にします。正規 resolver の内部・分岐・各利用プロファイルは ONTO の `tests/test_onto_path.py` が検査します。利用側では固定 vendor の同一性、ローカル設定、実 CLI・移設検査を維持し、同じ内部検査を繰り返しません。

@@ -7,7 +7,7 @@ from pathlib import Path
 from branch_trace import BranchTrace
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("taxontoy.py", "taxolib/onto_path.py", "conftest.py")
+SOURCES = ("taxontoy.py", "conftest.py")
 
 def collector(root):
     root = Path(root).resolve()

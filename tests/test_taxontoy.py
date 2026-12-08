@@ -4190,12 +4190,6 @@ class ZLineCoverageTests(unittest.TestCase):
             if line.startswith("if __name__")
         )
         self.assertIn(guard, child_lines[str(ROOT / "taxontoy.py")])
-        onto_lines = child_lines[str(ROOT / "taxolib/onto_path.py")]
-        resolve_line = next(
-            number for number, line in enumerate((ROOT / "taxolib/onto_path.py").read_text(encoding="utf-8").splitlines(), start=1)
-            if line.startswith("def resolve_root")
-        )
-        self.assertIn(resolve_line, onto_lines)
 
     def _partition(self, source_path, seen, observed_arcs):
         source = source_path.read_text(encoding="utf-8")
