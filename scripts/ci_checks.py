@@ -165,7 +165,7 @@ def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = 
 
 
 def cmd_inference(root: Path) -> int:
-    """Verify ONTO checkout inference without env vars, then run stdlib unittest."""
+    """Verify ONTO checkout inference through isolated stdlib CLI calls."""
     clean_env = os.environ.copy()
     for key in ("ONTO_ROOT", "ONTO_CHECKOUT", "TAXONTOY_TABLE", "TAXONTOY_GRAPH",
                 "TAXONTOY_MANIFEST", "TAXONTOY_PIN_AUDIT", "TAXONTOY_REPO", "PYTHONPATH"):
@@ -192,7 +192,6 @@ def cmd_inference(root: Path) -> int:
         ]), cwd=root, env=clean_env, capture=False, check=True)
         _compare_or_update(root / "coverage.json", out_cov, update=False)
 
-    cli_args.run_command(cli_args.Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=clean_env, capture=False, check=True)
     return 0
 
 
@@ -212,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     regen = sub.add_parser("regenerate", help="Regenerate TaxOntOy JSON outputs and verify or update committed files.")
     regen.add_argument("--update", action="store_true", help="Overwrite committed outputs and remove temporary checkouts.")
-    sub.add_parser("inference", help="Verify ONTO inference without env vars and run unittest.")
+    sub.add_parser("inference", help="Verify ONTO inference without env vars through the stdlib CLI.")
     sub.add_parser("follow-main-check", help="Run unittest against a temporary ONTO clone.")
     args = parser.parse_args(argv)
     if args.command == "regenerate":

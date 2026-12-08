@@ -90,6 +90,9 @@ class RegenerationContractTests(unittest.TestCase):
         self.assertNotIn("gh_audit/gh_audit.py", script)
         self.assertIn("unified_diff", script)
         self.assertIn('root / "coverage.json"', script)
+        inference = script.split("def cmd_inference(", 1)[1].split("\ndef ", 1)[0]
+        self.assertNotIn('"-m", "unittest"', inference)
+        self.assertEqual(inference.count('sys.executable, "-S"'), 2)
         self.assertNotIn("OTL_REPORT_COMMIT", workflow)
         self.assertNotIn("repository: myon-bioinformatics/OnTautoLogy", workflow)
         self.assertNotIn(".github/workflows/ci.yml", script)
