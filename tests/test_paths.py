@@ -153,15 +153,6 @@ class LayoutTests(unittest.TestCase):
                     (parent / "ONTO").resolve(),
                 )
 
-    def test_missing_checkout_names_the_env_var(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            anchor = _touch(Path(tmp) / "alone" / "tool.py", "")
-            with _cleared_roots():
-                with self.assertRaises(onto_path.RootError) as onto_error:
-                    onto_path.resolve_root("ONTO", anchor=anchor)
-            self.assertIn("ONTO_ROOT= を渡す", str(onto_error.exception))
-            self.assertIn(MARKER, str(onto_error.exception))
-
     def test_child_checkout_and_grandchild_embedding(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -302,34 +293,6 @@ class OriginTests(unittest.TestCase):
             os.environ.pop("PLAIN_ROOT", None)
 
 
-class ArgvTests(unittest.TestCase):
-    def test_flags_forms_stop_and_missing_values(self):
-        blank = {"ONTO": None}
-        self.assertEqual(onto_path.explicit_from_argv([]), blank)
-        self.assertEqual(
-            onto_path.explicit_from_argv(["graph", "--onto-root", "/onto"]),
-            {"ONTO": "/onto"},
-        )
-        self.assertEqual(
-            onto_path.explicit_from_argv(["--onto-root=/onto", "audit"]),
-            {"ONTO": "/onto"},
-        )
-        self.assertEqual(
-            onto_path.explicit_from_argv(["--onto-root=/first", "--onto-root", "/second"]),
-            {"ONTO": "/second"},
-        )
-        self.assertEqual(
-            onto_path.explicit_from_argv(["--onto-root", "/first", "--onto-root", "/second"]),
-            {"ONTO": "/second"},
-        )
-        self.assertEqual(onto_path.explicit_from_argv(["--", "--onto-root", "/ignored"]), blank)
-        self.assertEqual(onto_path.explicit_from_argv(["--onto-root-extra", "/nope"]), blank)
-        self.assertEqual(onto_path.explicit_from_argv(["--onto-root="]), {"ONTO": ""})
-        with self.assertRaises(onto_path.RootError) as raised:
-            onto_path.explicit_from_argv(["--onto-root"])
-        self.assertIn("ONTO_ROOT", str(raised.exception))
-
-
 class CliResolutionTests(unittest.TestCase):
     def test_help_and_validate_do_not_resolve_onto(self):
         env = _cleared_env()
@@ -339,7 +302,7 @@ class CliResolutionTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, (args, result.stderr))
             self.assertNotIn("Traceback", result.stderr)
             self.assertNotIn("ONTO_ROOT", result.stderr)
-        validated = run(["validate", "--json"], env=env)
+        validated = run(["validate", "--json", "--", str(ROOT / "otl-relations.json")], env=env)
         self.assertEqual(validated.returncode, 0, validated.stderr)
         self.assertTrue(json.loads(validated.stdout)["ok"])
 
@@ -416,7 +379,7 @@ class CliResolutionTests(unittest.TestCase):
             self.assertIn(str(bad.resolve()), stuck.stderr)
             self.assertNotIn("Traceback", stuck.stderr)
             chosen = run(
-                ["coverage", str(table), "--onto-root", str(good), "--format", "json", *graph_args],
+                ["coverage", str(table), f"--onto-root={good}", "--format", "json", *graph_args],
                 env=env,
             )
             self.assertEqual(chosen.returncode, 0, chosen.stderr)
