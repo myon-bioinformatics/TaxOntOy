@@ -111,7 +111,7 @@ Taxonomy は CI のクリティカルパスに限定しません。検査、科�
 
 別名の候補は、大文字小文字、区切り（`dependsOn` と `depends_on`）、端点がちょうど逆向きの組です。候補は順位の横に出すだけで、辺は足しません。分類済みの名前も候補に出ます。別の弾で分類済みの名前は `elsewhere` にその弾を書きます。
 
-以前は表のパスと `--onto`、テストでは `ONTO_CHECKOUT` が要りました。
+長いオプション名は省略せず指定します。ONTO の場所は `--onto-root` または `ONTO_ROOT` で明示できます。
 
 ```sh
 python -S taxontoy.py validate otl-relations.json
@@ -119,7 +119,7 @@ python -S taxontoy.py coverage otl-relations.json \
   --graph audit=build/audit.json \
   --graph concepts=build/concepts.json \
   --graph cases=build/cases.json \
-  --onto ../ONTO \
+  --onto-root ../ONTO \
   --format json
 python -S taxontoy.py candidates otl-relations.json \
   --graph audit=build/audit.json \
@@ -133,7 +133,7 @@ python -S taxontoy.py graph --manifest fixtures/repos/manifest.json --format jso
 python -S taxontoy.py properties otl-relations.json \
   --graph fixtures/repos/graph.json \
   --format json
-ONTO_CHECKOUT=../ONTO uv run --no-project python -S -m unittest discover -s tests -v
+ONTO_ROOT=../ONTO uv run --no-project python -S -m unittest discover -s tests -v
 ```
 
 今は表とマニフェストとリポジトリグラフを省けます。ONTO は `coverage` が推定します。

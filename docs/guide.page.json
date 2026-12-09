@@ -57,7 +57,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ python -S taxontoy.py coverage otl-relations.json \\\n    --graph audit=build/audit.json \\\n    --graph concepts=build/concepts.json \\\n    --graph cases=build/cases.json \\\n    --onto ../ONTO \\\n    --format json"
+                      "text": "$ python -S taxontoy.py coverage otl-relations.json \\\n    --graph audit=build/audit.json \\\n    --graph concepts=build/concepts.json \\\n    --graph cases=build/cases.json \\\n    --onto-root ../ONTO \\\n    --format json"
                     }
                   ]
                 },
@@ -110,7 +110,7 @@
                       {
                         "id": "coverage",
                         "title": "🧮 グラフとの対応を数える",
-                        "command": "python -S taxontoy.py coverage otl-relations.json --graph audit=build/audit.json --onto ../ONTO --format json",
+                        "command": "python -S taxontoy.py coverage otl-relations.json --graph audit=build/audit.json --onto-root ../ONTO --format json",
                         "needs": "🧭 ONTO の checkout と build/*.json"
                       }
                     ]

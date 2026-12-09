@@ -146,6 +146,28 @@ class CliResolutionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertEqual(json.loads(result.stdout)["onto"]["path"], "ONTO/ontolib/knowledgegraph.py")
 
+    def test_abbreviated_long_options_are_rejected(self):
+        env = _cleared_env()
+        env["ONTO_ROOT"] = "/unused/onto"
+        cases = (
+            ["--vers"],
+            ["structure", "graph.json", "--onto", "ONTO"],
+            ["coverage", "--onto", "ONTO"],
+            ["validate", "--form", "json"],
+            ["candidates", "--gr", "audit=graph.json"],
+            ["rank-unclassified", "graph.json", "--prof", "audit"],
+            ["graph", "--mani", "manifest.json"],
+            ["properties", "--str"],
+            ["reconcile", "--pin", "pins.json"],
+        )
+        for args in cases:
+            with self.subTest(args=args):
+                result = run(args, env=env)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("error:", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_explicit_root_beats_env_without_a_traceback(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
