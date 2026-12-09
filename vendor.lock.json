@@ -72,6 +72,15 @@
       "destination": "tests/xprobe.py",
       "blob_sha": "bdb8c5ab6295662ba56b7e96a5d7384faea55366",
       "sha256": "c1583f53be43c47d0c66b4c2bb11d514db6acf333561a5e9fd4871cc1f01d9a5"
+    },
+    {
+      "repository": "myon-bioinformatics/myon-bioinformatics",
+      "ref": "main",
+      "commit": "e2332c1d055029356ea73372409f0724ab52cf14",
+      "source": "templates/AGENTS.md",
+      "destination": "AGENTS.md",
+      "blob_sha": "d82e6084c36c0c84bc81aae929563dd8dce39b80",
+      "sha256": "538b991a9dfdc409d37ce23b7e34ef352fa36ef5786cf870e7e505b3cf46b897"
     }
   ]
 }
