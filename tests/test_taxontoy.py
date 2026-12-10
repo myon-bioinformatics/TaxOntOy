@@ -119,8 +119,8 @@ class TaxonomyRelationSeparationTests(unittest.TestCase):
 
         root = require_onto()
         knowledgegraph = taxontoy._load_knowledgegraph(root)
-        typed_graph = taxontoy._load_onto_module(root, "typed_graph", ("Graph",))
-        graph = typed_graph.Graph()
+        graph = taxontoy._load_onto_module(root, "graph", ("Graph",))
+        graph = graph.Graph()
         for node in ("verification", "static", "distribution", "source_identity", "build"):
             graph.add(node, "Concept")
         for parent, child in (
