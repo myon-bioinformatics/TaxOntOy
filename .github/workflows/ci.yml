@@ -51,7 +51,7 @@ jobs:
         with:
           repository: myon-bioinformatics/ONTO
           # Merged ONTO revision with the canonical ontolib graph APIs.
-          ref: 50096b19e4064c30759e205984a6520cb6d0d1a0 # ONTO entry/core candidate, #87
+          ref: main
           path: ONTO
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
