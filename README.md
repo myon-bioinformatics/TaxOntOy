@@ -194,3 +194,37 @@ TaxOntOy が利用する機能は、ONTO の `ontolib/knowledgegraph.py` にあ�
 ## 分岐計測の提供元
 
 `tests/branch_trace.py` は xprobe の `scripts/branch_trace.py` を `vendor.lock.json` に記録した正規部品です。TaxOntOy の網羅検査は自分が所有する `taxontoy.py` と `conftest.py` を対象にします。正規 resolver の内部・分岐・各利用プロファイルは ONTO の `tests/test_onto_path.py` が検査します。利用側では固定 vendor の同一性、ローカル設定、実 CLI・移設検査を維持し、同じ内部検査を繰り返しません。
+
+## 階層的・意味的類似度（共通祖先）
+
+`taxolib.semantic_similarity.semantic_similarity` は ONTO の
+`ontolib.graph_algorithms.common_ancestors`（[ONTO #84](https://github.com/myon-bioinformatics/ONTO/pull/84)、
+統合 `e49ae21dba5fcdf1cdb4e2c9025c70f3d9ca7b19`）を利用します。
+導入済みの ONTO パッケージまたは既存 checkout 解決経由で利用し、
+新しい必須依存やグラフ操作のコピーを持ちません。
+
+```python
+from ontolib.typed_graph import Graph
+from taxolib.semantic_similarity import semantic_similarity
+
+graph = Graph()
+for name in ("root", "A", "B", "X", "Y"):
+    graph.add(name, "Concept")
+for child, parent in (("A", "root"), ("B", "root"), ("X", "A"),
+                      ("Y", "A"), ("X", "B"), ("Y", "B")):
+    graph.link(child, "is_a", parent)
+report = semantic_similarity(graph, "X", "Y", predicate="is_a",
+                             information_content={"root": 0, "A": 2, "B": 3, "X": 4, "Y": 5})
+```
+
+最下位共通祖先は A・B の両方、最も情報量の多い共通祖先（MICA）は B。
+例の IC は説明用の架空値であり、生物データからの推定値ではありません。
+Wu–Palmer、Leacock–Chodorow（共通祖先経由の最短経路・頂点数・根の深さ1）、
+Resnik、Lin、Jiang–Conrath（距離と `1/(1+d)` の類似度）を返します。
+意味的類似度は系譜の血縁係数や遺伝的相同を証明しません。
+IC が無いときは情報量に基づくスコアを null とし、
+入力の IC は非負・有限・祖先方向に非増加であることを検査します。
+共通祖先が無ければ全スコアは null、Lin の分母がゼロでも null。
+DAGの深さの規約・ICの出典やコーパスは比較条件として記録してください。
+参考: https://pmc.ncbi.nlm.nih.gov/articles/PMC1559652/ 。
+
