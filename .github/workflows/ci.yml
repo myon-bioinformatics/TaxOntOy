@@ -103,6 +103,6 @@ jobs:
     permissions:
       contents: write
     with:
-      node-version: "26"
+      node-version: "26.15.0"
       after: uv run --no-project python -S scripts/ci_checks.py regenerate --update
       check: uv run --no-project python -S scripts/ci_checks.py follow-main-check
