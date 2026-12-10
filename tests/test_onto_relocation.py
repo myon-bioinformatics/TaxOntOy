@@ -25,14 +25,16 @@ class OntoRelocationTests(unittest.TestCase):
                 dest = stage / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, dest)
-            for name in ("__init__.py", "knowledgegraph.py", "ontology.py", "graph.py"):
+            for name in ("__init__.py", "knowledgegraph.py", "ontology.py"):
                 dest = stage / "ONTO/ontolib" / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(onto / "ontolib" / name, dest)
-            legacy = ["ONTO/" + name for name in ("knowledgegraph.py", "ontology.py", "graph.py")]
+            shutil.copyfile(onto / "onto.py", stage / "ONTO/onto.py")
+            legacy = ["ONTO/" + name for name in ("knowledgegraph.py", "ontology.py", "typed_graph.py")]
             # Legacy files exist only in the test baseline. Never ship them.
             for name in legacy:
-                shutil.copyfile(stage / "ONTO/ontolib" / Path(name).name, stage / name)
+                original = stage / "ONTO/onto.py" if name.endswith("/typed_graph.py") else stage / "ONTO/ontolib" / Path(name).name
+                shutil.copyfile(original, stage / name)
             (stage / "table.json").write_text(json.dumps(minimal_table()), encoding="utf-8")
             args = ["coverage", "table.json", "--onto-root", "ONTO", "--json"]
             for wave, graph in fixture_graphs().items():

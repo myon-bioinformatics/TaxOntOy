@@ -11,9 +11,10 @@ from taxolib.semantic_similarity import semantic_similarity
 class SemanticSimilarityTests(unittest.TestCase):
     def make_graph(self, nodes, edges):
         root = taxontoy._onto_root(None)
-        typed = taxontoy._load_onto_module(root, "graph", ("Graph",))
+        taxontoy.onto_path.verify_origin(root, ("onto",), taxontoy.onto_path.ONTO_ENV)
+        from onto import Graph
         taxontoy._load_onto_module(root, "graph_algorithms", ("common_ancestors",))
-        graph = typed.Graph()
+        graph = Graph()
         for node in nodes:
             graph.add(node, "Concept")
         for child, parent in edges:

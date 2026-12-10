@@ -69,7 +69,7 @@ Taxonomy は CI のクリティカルパスに限定しません。検査、科�
 類似、インスタンスの所属は、必要に応じて関係を区別します。
 
 - TaxOntOy は関係の意味クラス・向き・性質を宣言する。
-- ONTO の `ontolib.graph.Graph.traverse` は関係を絞って
+- ONTO の `onto.Graph.traverse` は関係を絞って
   上位（`direction="in"`）・下位（`direction="out"`）をたどる。
   `ontolib.knowledgegraph.topological_order` は選択した関係の循環を調べる。
 - TopOntoLogy は分類ごとの構造を分析し、計算や実行の証跡は各正規提供元が持つ。
@@ -204,7 +204,7 @@ TaxOntOy が利用する機能は、ONTO の `ontolib/knowledgegraph.py` にあ�
 新しい必須依存やグラフ操作のコピーを持ちません。
 
 ```python
-from ontolib.graph import Graph
+from onto import Graph
 from taxolib.semantic_similarity import semantic_similarity
 
 graph = Graph()
