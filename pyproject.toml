@@ -22,4 +22,4 @@ taxolib = ["checkout-roots.json", "ONTO-LICENSE"]
 [tool.taxontoy.reports]
 # Immutable inputs for the committed coverage and ranking reports, not a moving vendor.
 otl_commit = "dab9c71f650c7a855dc2edaff54c41e4cc758013"
-onto_commit = "fad3841085171c31ca0236e7766392a10d550f76"
+onto_commit = "e46c0841c2c29e5ad01eb69503aaa208c9ef53e4"

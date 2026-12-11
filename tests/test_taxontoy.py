@@ -118,7 +118,7 @@ class TaxonomyRelationSeparationTests(unittest.TestCase):
         self.assertEqual(dependency, {"dependsOn"})
 
         root = require_onto()
-        knowledgegraph = taxontoy._load_knowledgegraph(root)
+        graph_algorithms = taxontoy._load_graph_algorithms(root)
         taxontoy.onto_path.verify_origin(root, ("onto",), taxontoy.onto_path.ONTO_ENV)
         from onto import Graph
         graph = Graph()
@@ -144,7 +144,7 @@ class TaxonomyRelationSeparationTests(unittest.TestCase):
         self.assertEqual(graph.out("verification", "narrower"), ["static", "distribution"])
 
         def order(relations):
-            return knowledgegraph.topological_order([
+            return graph_algorithms.topological_order([
                 {"source": source, "target": target}
                 for source, relation, target in graph.edges if relation in relations
             ])
@@ -328,7 +328,7 @@ class CoverageTests(unittest.TestCase):
             candidates,
         )
         self.assertTrue(all(item["folded"] is False for item in candidates))
-        self.assertEqual(payload["onto"]["sha256"], hashlib.sha256((Path(self.onto) / "ontolib/knowledgegraph.py").read_bytes()).hexdigest())
+        self.assertEqual(payload["onto"]["sha256"], hashlib.sha256((Path(self.onto) / "ontolib/graph_algorithms.py").read_bytes()).hexdigest())
         again = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         self.assertEqual(result.stdout, again)
 
@@ -440,13 +440,13 @@ class CommittedReportTests(unittest.TestCase):
             {"detection": "inverse-pair", "folded": False, "relations": ["blocks", "dependsOn"]},
             {"detection": "inverse-pair", "folded": False, "relations": ["has_status", "observes"]},
         ])
-        self.assertEqual(payload["onto"]["path"], "ONTO/ontolib/knowledgegraph.py")
+        self.assertEqual(payload["onto"]["path"], "ONTO/ontolib/graph_algorithms.py")
         try:
             onto = onto_path.resolve_root("ONTO", anchor=ROOT)
         except onto_path.RootError:
             onto = None
         if onto is not None:
-            digest = hashlib.sha256((onto / "ontolib/knowledgegraph.py").read_bytes()).hexdigest()
+            digest = hashlib.sha256((onto / "ontolib/graph_algorithms.py").read_bytes()).hexdigest()
             self.assertEqual(payload["onto"]["sha256"], digest)
 
     def test_committed_candidates_match_declared_properties(self):
@@ -700,7 +700,7 @@ class CoveragePathTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "ontolib/knowledgegraph.py")
+        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "ontolib/graph_algorithms.py")
 
     def test_validate_ignores_a_missing_onto_and_old_env_vars(self):
         env = os.environ.copy()
@@ -748,7 +748,7 @@ class CoveragePathTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "ontolib/knowledgegraph.py")
+        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "ontolib/graph_algorithms.py")
 
     def test_coverage_rejects_a_broken_table(self):
         data = minimal_table()
@@ -818,7 +818,7 @@ class CoveragePathTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("direction audit.dependsOn: forward relation is symmetric", result.stdout)
 
-    def test_knowledgegraph_errors(self):
+    def test_graph_algorithms_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             table = write_json(tmp, "table.json", minimal_table())
@@ -826,12 +826,13 @@ class CoveragePathTests(unittest.TestCase):
             missing = run(["coverage", str(table), "--onto-root", str(tmp), "--json", *graph_args])
             self.assertEqual(missing.returncode, 1)
             self.assertIn("ONTO_ROOT", missing.stderr)
-            self.assertIn("knowledgegraph.py", missing.stderr)
+            self.assertIn("knowledgegraph.py", missing.stderr)  # checkout marker remains the resolver contract
             self.assertNotIn("Traceback", missing.stderr)
 
             (tmp / "ontolib").mkdir(exist_ok=True)
             (tmp / "ontolib/__init__.py").touch()
-            (tmp / "ontolib/knowledgegraph.py").write_text("def other():\n    return None\n", encoding="utf-8")
+            (tmp / "ontolib/knowledgegraph.py").touch()
+            (tmp / "ontolib/graph_algorithms.py").write_text("def other():\n    return None\n", encoding="utf-8")
             incomplete = run(["coverage", str(table), "--onto-root", str(tmp), "--json", *graph_args])
             self.assertEqual(incomplete.returncode, 1)
             self.assertIn("has no relation_cycles", incomplete.stderr)
@@ -839,34 +840,35 @@ class CoveragePathTests(unittest.TestCase):
 
             (tmp / "ontolib").mkdir(exist_ok=True)
             (tmp / "ontolib/__init__.py").touch()
-            (tmp / "ontolib/knowledgegraph.py").write_text("def (\n", encoding="utf-8")
+            (tmp / "ontolib/graph_algorithms.py").write_text("def (\n", encoding="utf-8")
             broken = run(["coverage", str(table), "--onto-root", str(tmp), "--json", *graph_args])
             self.assertEqual(broken.returncode, 1)
             self.assertNotIn("Traceback", broken.stderr)
             self.assertEqual(broken.stderr.count("\n"), 1)
-            self.assertIn("knowledgegraph.py", broken.stderr)
+            self.assertIn("graph_algorithms.py", broken.stderr)
 
-    def test_load_knowledgegraph_uses_one_canonical_module(self):
+    def test_load_graph_algorithms_uses_one_canonical_module(self):
         from unittest import mock
         import types
 
         directory = Path(self.onto).resolve()
         with mock.patch.object(sys, "path", list(sys.path)):
-            loaded = taxontoy._load_knowledgegraph(directory)
-            from ontolib import knowledgegraph
-            self.assertIs(loaded, knowledgegraph)
-            self.assertIs(taxontoy._load_knowledgegraph(directory), knowledgegraph)
+            loaded = taxontoy._load_graph_algorithms(directory)
+            from ontolib import graph_algorithms
+            self.assertIs(loaded, graph_algorithms)
+            self.assertIs(taxontoy._load_graph_algorithms(directory), graph_algorithms)
+            self.assertNotIn("taxontoy_onto_graph_algorithms", sys.modules)
             self.assertNotIn("taxontoy_onto_knowledgegraph", sys.modules)
-            wrong = types.ModuleType("ontolib.knowledgegraph")
-            wrong.__file__ = str(directory / "unexpected" / "knowledgegraph.py")
-            with mock.patch.dict(sys.modules, {"ontolib.knowledgegraph": wrong}):
+            wrong = types.ModuleType("ontolib.graph_algorithms")
+            wrong.__file__ = str(directory / "unexpected" / "graph_algorithms.py")
+            with mock.patch.dict(sys.modules, {"ontolib.graph_algorithms": wrong}):
                 with self.assertRaisesRegex(ValueError, "ONTO_ROOT"):
-                    taxontoy._load_knowledgegraph(directory)
+                    taxontoy._load_graph_algorithms(directory)
 
             # A missing public capability is an error even when the source origin is correct.
-            with mock.patch.object(knowledgegraph, "relation_cycles", None):
+            with mock.patch.object(graph_algorithms, "relation_cycles", None):
                 with self.assertRaisesRegex(ValueError, "has no relation_cycles"):
-                    taxontoy._load_knowledgegraph(directory)
+                    taxontoy._load_graph_algorithms(directory)
 
     def test_unmatched_exceptions_propagate(self):
         from unittest import mock
@@ -878,11 +880,11 @@ class CoveragePathTests(unittest.TestCase):
             directory = Path(tmp)
             (directory / "ontolib").mkdir(exist_ok=True)
             (directory / "ontolib/__init__.py").touch()
-            (directory / "ontolib/knowledgegraph.py").write_text("x = 1\n", encoding="utf-8")
+            (directory / "ontolib/graph_algorithms.py").write_text("x = 1\n", encoding="utf-8")
             with mock.patch.object(sys, "path", list(sys.path)):
                 with mock.patch.object(onto_path, "verify_origin", side_effect=Boom()):
                     with self.assertRaises(Boom):
-                        taxontoy._load_knowledgegraph(directory)
+                        taxontoy._load_graph_algorithms(directory)
             with mock.patch.object(onto_path, "bind", side_effect=Boom()):
                 with self.assertRaises(Boom):
                     taxontoy._onto_root(directory)
@@ -989,13 +991,13 @@ class CoveragePathTests(unittest.TestCase):
         table["audit"]["ghost"] = "dependency"
         table["direction"]["ghost"] = "forward"
         table["excluded"]["audit"] = sorted([*table["excluded"]["audit"], "ghost"])
-        knowledgegraph = taxontoy._load_knowledgegraph(self.onto)
+        graph_algorithms = taxontoy._load_graph_algorithms(self.onto)
         graphs = {wave: payload["edges"] for wave, payload in fixture_graphs().items()}
-        waves, _errors = taxontoy.cover_waves(table, graphs, knowledgegraph)
+        waves, _errors = taxontoy.cover_waves(table, graphs, graph_algorithms)
         self.assertFalse(waves["audit"]["partition"]["holds"])
         with mock.patch.object(taxontoy, "_relation_name", side_effect=TypeError("boom")):
             with self.assertRaises(TypeError):
-                taxontoy.cover_waves(minimal_table(), graphs, knowledgegraph)
+                taxontoy.cover_waves(minimal_table(), graphs, graph_algorithms)
 
         with self.assertRaisesRegex(ValueError, "use --graph"):
             taxontoy._parse_graphs(["nope=somewhere"])
@@ -1026,7 +1028,7 @@ class CoveragePathTests(unittest.TestCase):
                 {"source": "a", "target": "b"},
                 {"source": "b", "target": "a"},
             ]))
-            taxontoy.cover_waves(minimal_table(), graphs, knowledgegraph)
+            taxontoy.cover_waves(minimal_table(), graphs, graph_algorithms)
         finally:
             del taxontoy.any
             del taxontoy.all
@@ -1034,9 +1036,9 @@ class CoveragePathTests(unittest.TestCase):
     def test_holds_is_false_when_classified_and_excluded_overlap(self):
         table = minimal_table()
         table["excluded"]["audit"] = sorted([*table["excluded"]["audit"], "dependsOn"])
-        knowledgegraph = taxontoy._load_knowledgegraph(self.onto)
+        graph_algorithms = taxontoy._load_graph_algorithms(self.onto)
         graphs = {wave: payload["edges"] for wave, payload in fixture_graphs().items()}
-        waves, errors = taxontoy.cover_waves(table, graphs, knowledgegraph)
+        waves, errors = taxontoy.cover_waves(table, graphs, graph_algorithms)
         self.assertFalse(waves["audit"]["partition"]["holds"])
         self.assertTrue(any("graph and table name sets do not close" in item for item in errors))
 
@@ -3299,7 +3301,7 @@ class RelationV3Tests(unittest.TestCase):
         payload = json.loads(checked.stdout)
         self.assertEqual(payload["excluded"]["audit"], ["blocks", "depends_on", "observes", "overlapsWith"])
         graphs = {wave: body["edges"] for wave, body in fixture_graphs().items()}
-        waves, errors = taxontoy.cover_waves(table, graphs, taxontoy._load_knowledgegraph(require_onto()))
+        waves, errors = taxontoy.cover_waves(table, graphs, taxontoy._load_graph_algorithms(require_onto()))
         self.assertEqual(errors, [])
         for body in waves.values():
             self.assertNotIn("edge_weight", body)
@@ -3387,7 +3389,7 @@ class RelationV3Tests(unittest.TestCase):
         table = _v3_table()
         graphs = {wave: list(body["edges"]) for wave, body in fixture_graphs().items()}
         graphs["audit"].append("not-an-edge")
-        waves, errors = taxontoy.cover_waves(table, graphs, taxontoy._load_knowledgegraph(require_onto()), {})
+        waves, errors = taxontoy.cover_waves(table, graphs, taxontoy._load_graph_algorithms(require_onto()), {})
         self.assertTrue(any(error.startswith("malformed audit:") for error in errors))
         weight = waves["audit"]["edge_weight"]
         self.assertEqual(weight["classified"], 2)

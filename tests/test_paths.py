@@ -27,6 +27,7 @@ from test_taxontoy import (
 )
 
 MARKER = "ontolib/knowledgegraph.py"
+ALGORITHMS = "ontolib/graph_algorithms.py"
 MODULE = "ontolib.knowledgegraph"
 STUB = (
     "def relation_cycles(edges):\n"
@@ -48,7 +49,11 @@ def _touch(path, text="marker\n"):
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.name == "knowledgegraph.py" and path.parent.name == "ontolib":
         (path.parent / "__init__.py").touch()
-    path.write_text(text, encoding="utf-8")
+        # The resolver marker and the algorithm provider are independent files.
+        path.touch()
+        (path.parent / "graph_algorithms.py").write_text(text, encoding="utf-8")
+    else:
+        path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -71,6 +76,7 @@ def _cleared_env():
 
 def _forget_onto_module():
     sys.modules.pop(MODULE, None)
+    sys.modules.pop("ontolib.graph_algorithms", None)
     sys.modules.pop("ontolib", None)
 
 
@@ -128,7 +134,7 @@ class CliResolutionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         body = json.loads(result.stdout)
         self.assertTrue(body["ok"])
-        self.assertEqual((project / body["onto"]["path"]).resolve(), (onto / MARKER).resolve())
+        self.assertEqual((project / body["onto"]["path"]).resolve(), (onto / ALGORITHMS).resolve())
         self.assertTrue(any(item["path"] == "table.json" for item in body["inputs"]))
 
     def test_relative_onto_root_is_recorded_relative_to_the_working_directory(self):
@@ -144,7 +150,7 @@ class CliResolutionTests(unittest.TestCase):
                 args.extend(["--graph", f"{wave}={path}"])
             result = run(args, cwd=root, env=_cleared_env())
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertEqual(json.loads(result.stdout)["onto"]["path"], "ONTO/ontolib/knowledgegraph.py")
+        self.assertEqual(json.loads(result.stdout)["onto"]["path"], "ONTO/ontolib/graph_algorithms.py")
 
     def test_abbreviated_long_options_are_rejected(self):
         env = _cleared_env()
@@ -207,7 +213,7 @@ class CliResolutionTests(unittest.TestCase):
             self.assertNotIn("Traceback", missing_flag.stderr)
             self.assertEqual(missing_flag.stderr.count("\n"), 1)
 
-    def test_empty_knowledgegraph_is_one_line(self):
+    def test_empty_graph_algorithms_is_one_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             onto = root / "onto"
@@ -223,7 +229,7 @@ class CliResolutionTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(result.stderr.count("\n"), 1)
-        self.assertIn("knowledgegraph", result.stderr)
+        self.assertIn("graph_algorithms", result.stderr)
 
     def test_pythonpath_cannot_replace_the_resolved_file(self):
         with tempfile.TemporaryDirectory() as tmp:

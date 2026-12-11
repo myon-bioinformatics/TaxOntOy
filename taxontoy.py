@@ -680,9 +680,9 @@ def property_candidates(table, edges_by_name, node_types):
     return found, notes
 
 
-def _load_knowledgegraph(directory):
-    """Load ontolib/knowledgegraph.py from a resolved root. A broken file is one line."""
-    return _load_onto_module(directory, "knowledgegraph", ("relation_cycles", "topological_order"))
+def _load_graph_algorithms(directory):
+    """Load ontolib/graph_algorithms.py from a resolved root. A broken file is one line."""
+    return _load_onto_module(directory, "graph_algorithms", ("relation_cycles", "topological_order"))
 
 
 def _load_onto_module(directory, name, required):
@@ -813,7 +813,7 @@ def _type_gaps(table, grouped, node_types, mapping, excluded_names, graph_names)
     return {"relations": relations}
 
 
-def cover_waves(table, graphs, knowledgegraph, node_types=None):
+def cover_waves(table, graphs, graph_algorithms, node_types=None):
     """Partition each wave's relation names. Candidates are reported and not folded."""
     errors = []
     waves = {}
@@ -870,9 +870,9 @@ def cover_waves(table, graphs, knowledgegraph, node_types=None):
             if direction == "forward" and _forward_conflict(edges):
                 errors.append(f"direction {wave}.{name}: forward relation is symmetric")
             relations[name] = {
-                "acyclic": knowledgegraph.topological_order(edges)["cycle"] is None,
+                "acyclic": graph_algorithms.topological_order(edges)["cycle"] is None,
                 "class": category,
-                "cycle_samples": len(knowledgegraph.relation_cycles(edges)),
+                "cycle_samples": len(graph_algorithms.relation_cycles(edges)),
                 "direction": direction,
                 "edges": len(edges),
                 "symmetric": symmetric,
@@ -1993,7 +1993,7 @@ def classify_structure(graph, root):
     checker = _load_onto_module(root, "ontology", ("violations",))
     errors = checker.violations(graph, vocabulary)
     hierarchy = [e for e in edges if e["relation"] in ("hasResidue", "hasAtom")]
-    order = _load_knowledgegraph(root).topological_order(hierarchy)
+    order = _load_graph_algorithms(root).topological_order(hierarchy)
     parents = defaultdict(int)
     for edge in hierarchy:
         parents[edge["target"]] += 1
@@ -2256,9 +2256,9 @@ def main(argv=None):
             _emit(_render(payload, fmt), output)
             return 0 if payload["ok"] else 1
         root = _onto_root(args.onto_root)
-        knowledgegraph = _load_knowledgegraph(root)
-        marker = root / onto_path.ONTO_MARKER
-        waves, cover_errors = cover_waves(data, graphs, knowledgegraph, types)
+        graph_algorithms = _load_graph_algorithms(root)
+        marker = Path(graph_algorithms.__file__)
+        waves, cover_errors = cover_waves(data, graphs, graph_algorithms, types)
         payload = {
             "command": "coverage",
             "errors": cover_errors,
