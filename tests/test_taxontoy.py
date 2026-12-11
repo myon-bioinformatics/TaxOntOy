@@ -888,6 +888,9 @@ class CoveragePathTests(unittest.TestCase):
             with mock.patch.object(onto_path, "bind", side_effect=Boom()):
                 with self.assertRaises(Boom):
                     taxontoy._onto_root(directory)
+            with mock.patch.object(onto_path, "bind", side_effect=RuntimeError("resolver failure")):
+                with self.assertRaisesRegex(ValueError, "resolver failure"):
+                    taxontoy._onto_root(directory)
             with mock.patch.object(taxontoy.Path, "relative_to", side_effect=RuntimeError("nope")):
                 with self.assertRaises(RuntimeError):
                     taxontoy._bundled("otl-relations.json")
