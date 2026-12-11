@@ -23,23 +23,24 @@ from taxolib import load_cli_args
 cli_args = load_cli_args()
 
 
-def _report_commit(root: Path) -> str:
+def _report_commit(root: Path, repository: str) -> str:
     """Read the immutable report input revision from the project declaration."""
+    key = {"OnTautoLogy": "otl_commit", "ONTO": "onto_commit"}[repository]
     with (root / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)
     try:
-        commit = project["tool"]["taxontoy"]["reports"]["otl_commit"]
+        commit = project["tool"]["taxontoy"]["reports"][key]
     except (KeyError, TypeError) as exc:
-        raise ValueError("missing tool.taxontoy.reports.otl_commit") from exc
+        raise ValueError(f"missing tool.taxontoy.reports.{key}") from exc
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("report source requires a full lowercase commit SHA")
     return commit
 
 
 @contextmanager
-def _report_checkout(root: Path, path: Path):
-    """Use the same clean, pinned OnTautoLogy source for check and update."""
-    commit = _report_commit(root)
+def _report_checkout(root: Path, path: Path, repository: str):
+    """Use the same clean, pinned report source for check and update."""
+    commit = _report_commit(root, repository)
     if path.is_symlink():
         raise ValueError("report source must not be a symlink")
     created = not path.exists()
@@ -50,7 +51,7 @@ def _report_checkout(root: Path, path: Path):
             for args in (
                 ["git", "init", "-q"],
                 ["git", "fetch", "-q", "--depth", "1",
-                 "https://github.com/myon-bioinformatics/OnTautoLogy", commit],
+                 f"https://github.com/myon-bioinformatics/{repository}", commit],
                 ["git", "checkout", "-q", "--detach", commit],
             ):
                 cli_args.run_command(cli_args.Command(args), cwd=path, capture=False, check=True)
@@ -103,7 +104,7 @@ def build_graphs(root: Path, otl_dir: Path, build_dir: Path) -> None:
                   str(otl_dir / "examples/audit-20261114.json")]), cwd=root, allowed_codes=(0, 2))
     _write_canonical_graph(json.loads(audit.stdout), build_dir / "audit.json")
 
-    report = cli_args.load_vendored("taxontoy_report_" + _report_commit(root),
+    report = cli_args.load_vendored("taxontoy_report_" + _report_commit(root, "OnTautoLogy"),
                                     otl_dir / "ontautology.py")
     ledger = otl_dir / "examples/concepts.jsonl"
     corpus_id = "concepts-20261115"
@@ -117,49 +118,40 @@ def build_graphs(root: Path, otl_dir: Path, build_dir: Path) -> None:
 
 def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = None, otl_dir: Path | None = None) -> int:
     """Regenerate TaxOntOy JSON outputs and either diff against committed files or overwrite them."""
-    onto_path = root / "ONTO" if onto_dir is None else onto_dir
+    onto_path = Path(os.environ.get("ONTO_ROOT") or root / "ONTO") if onto_dir is None else onto_dir
     otl_path = root / "otl" if otl_dir is None else otl_dir
     build_dir = root / "build"
     # Committed reports record input paths verbatim, so graphs are passed relative to the checkout.
     rel = Path(_rel(root, build_dir))
-    cloned_onto = False
     env = os.environ.copy()
-    env["ONTO_ROOT"] = env.get("ONTO_ROOT") or str(onto_path)
-    try:
-        if update and not onto_path.exists():
-            onto_path.mkdir()
-            cloned_onto = True
-            cli_args.run_command(cli_args.Command(["git", "clone", "-q", "--depth", "1",
-                                 "https://github.com/myon-bioinformatics/ONTO", str(onto_path)]),
-                        cwd=root, capture=False, check=True)
-        with _report_checkout(root, otl_path) as report_source:
-            build_graphs(root, report_source, build_dir)
-        pairs: list[tuple[Path, Path]] = []
+    with _report_checkout(root, onto_path, "ONTO") as checked_onto:
+        env["ONTO_ROOT"] = str(checked_onto.resolve())
+        try:
+            with _report_checkout(root, otl_path, "OnTautoLogy") as report_source:
+                build_graphs(root, report_source, build_dir)
+            pairs: list[tuple[Path, Path]] = []
 
-        def run_cli(args: list[str], output: Path, committed: Path) -> None:
-            cli_args.run_command(cli_args.Command([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)]),
-                 cwd=root, env=env, capture=False, check=True)
-            pairs.append((committed, output))
+            def run_cli(args: list[str], output: Path, committed: Path) -> None:
+                cli_args.run_command(cli_args.Command([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)]),
+                     cwd=root, env=env, capture=False, check=True)
+                pairs.append((committed, output))
 
-        common_graphs = [
-            "--graph", f"audit={rel / 'audit.json'}",
-            "--graph", f"concepts={rel / 'concepts.json'}",
-            "--graph", f"cases={rel / 'cases.json'}",
-        ]
-        run_cli(["coverage", *common_graphs], build_dir / "coverage.json", root / "coverage.json")
-        run_cli(["candidates", *common_graphs], build_dir / "candidates.json", root / "candidates.json")
-        run_cli(["graph"], build_dir / "repos-graph.json", root / "fixtures/repos/graph.json")
-        run_cli(["properties"], build_dir / "repos-properties.json", root / "repos-properties.json")
-        for profile in ("audit", "concepts", "cases"):
-            run_cli(["rank-unclassified", str(rel / f"{profile}.json"), "--profile", profile],
-                    build_dir / f"ranking-{profile}.json", root / f"ranking-{profile}.json")
-        for committed, generated in pairs:
-            _compare_or_update(committed, generated, update=update)
-    finally:
-        if update:
-            if cloned_onto and onto_path.exists():
-                shutil.rmtree(onto_path)
-            if build_dir.exists():
+            common_graphs = [
+                "--graph", f"audit={rel / 'audit.json'}",
+                "--graph", f"concepts={rel / 'concepts.json'}",
+                "--graph", f"cases={rel / 'cases.json'}",
+            ]
+            run_cli(["coverage", *common_graphs], build_dir / "coverage.json", root / "coverage.json")
+            run_cli(["candidates", *common_graphs], build_dir / "candidates.json", root / "candidates.json")
+            run_cli(["graph"], build_dir / "repos-graph.json", root / "fixtures/repos/graph.json")
+            run_cli(["properties"], build_dir / "repos-properties.json", root / "repos-properties.json")
+            for profile in ("audit", "concepts", "cases"):
+                run_cli(["rank-unclassified", str(rel / f"{profile}.json"), "--profile", profile],
+                        build_dir / f"ranking-{profile}.json", root / f"ranking-{profile}.json")
+            for committed, generated in pairs:
+                _compare_or_update(committed, generated, update=update)
+        finally:
+            if update and build_dir.exists():
                 shutil.rmtree(build_dir)
     return 0
 
@@ -196,13 +188,12 @@ def cmd_inference(root: Path) -> int:
 
 
 def cmd_follow_main_check(root: Path) -> int:
-    """Clone ONTO into a temporary directory outside the repository and run stdlib unittest."""
+    """Run stdlib unittest against the declared ONTO revision in a temporary checkout."""
     with tempfile.TemporaryDirectory(prefix="taxontoy-check.") as tmp:
-        onto_dir = Path(tmp) / "ONTO"
-        cli_args.run_command(cli_args.Command(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/ONTO", str(onto_dir)]), cwd=root, capture=False, check=True)
-        env = os.environ.copy()
-        env["ONTO_ROOT"] = str(onto_dir)
-        cli_args.run_command(cli_args.Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=env, capture=False, check=True)
+        with _report_checkout(root, Path(tmp) / "ONTO", "ONTO") as onto_dir:
+            env = os.environ.copy()
+            env["ONTO_ROOT"] = str(onto_dir)
+            cli_args.run_command(cli_args.Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=env, capture=False, check=True)
     return 0
 
 
@@ -213,7 +204,17 @@ def main(argv: list[str] | None = None) -> int:
     regen.add_argument("--update", action="store_true", help="Overwrite committed outputs and remove temporary checkouts.")
     sub.add_parser("inference", help="Verify ONTO inference without env vars through the stdlib CLI.")
     sub.add_parser("follow-main-check", help="Run unittest against a temporary ONTO clone.")
+    report_ref = sub.add_parser("report-onto-ref", help="Emit the declared ONTO report revision as a GitHub Actions output.")
+    report_ref.add_argument("--github-output", type=Path, help="Append to the declared GitHub Actions output file.")
     args = parser.parse_args(argv)
+    if args.command == "report-onto-ref":
+        record = "onto_commit=" + _report_commit(ROOT, "ONTO") + "\n"
+        if args.github_output is None:
+            sys.stdout.write(record)
+        else:
+            with args.github_output.open("a", encoding="utf-8") as stream:
+                stream.write(record)
+        return 0
     if args.command == "regenerate":
         return cmd_regenerate(ROOT, update=args.update)
     if args.command == "inference":

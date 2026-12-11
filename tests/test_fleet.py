@@ -94,6 +94,9 @@ class RegenerationContractTests(unittest.TestCase):
         inference = script.split("def cmd_inference(", 1)[1].split("\ndef ", 1)[0]
         self.assertNotIn('"-m", "unittest"', inference)
         self.assertEqual(inference.count('sys.executable, "-S"'), 2)
+        self.assertIn("scripts/ci_checks.py report-onto-ref", workflow)
+        self.assertIn("ref: ${{ steps.report-inputs.outputs.onto_commit }}", workflow)
+        self.assertNotIn("ref: main", workflow)
         self.assertNotIn("OTL_REPORT_COMMIT", workflow)
         self.assertNotIn("repository: myon-bioinformatics/OnTautoLogy", workflow)
         self.assertNotIn(".github/workflows/ci.yml", script)
@@ -104,17 +107,40 @@ class RegenerationContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             manifest = root / "pyproject.toml"
-            for pin in ("a" * 40, "main", "a" * 39, "A" * 40):
-                manifest.write_text('[tool.taxontoy.reports]\notl_commit = "' + pin + '"\n',
-                                    encoding="utf-8")
-                if pin == "a" * 40:
-                    self.assertEqual(ci_checks._report_commit(root), pin)
-                else:
-                    with self.assertRaises(ValueError):
-                        ci_checks._report_commit(root)
-            manifest.write_text("[project]\nname = 'fixture'\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "missing"):
-                ci_checks._report_commit(root)
+            for repository, key in (("OnTautoLogy", "otl_commit"), ("ONTO", "onto_commit")):
+                for pin in ("a" * 40, "main", "a" * 39, "A" * 40):
+                    with self.subTest(repository=repository, pin=pin):
+                        manifest.write_text('[tool.taxontoy.reports]\n' + key + ' = "' + pin + '"\n',
+                                            encoding="utf-8")
+                        if pin == "a" * 40:
+                            self.assertEqual(ci_checks._report_commit(root, repository), pin)
+                        else:
+                            with self.assertRaises(ValueError):
+                                ci_checks._report_commit(root, repository)
+                manifest.write_text("[project]\nname = 'fixture'\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "missing"):
+                    ci_checks._report_commit(root, repository)
+
+    def test_onto_ref_uses_manifest(self):
+        import contextlib
+        import io
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pin = "b" * 40
+            (root / "pyproject.toml").write_text(
+                '[tool.taxontoy.reports]\nonto_commit = "' + pin + '"\n', encoding="utf-8")
+            out = io.StringIO()
+            with patch.object(ci_checks, "ROOT", root), contextlib.redirect_stdout(out):
+                self.assertEqual(ci_checks.main(["report-onto-ref"]), 0)
+            self.assertEqual(out.getvalue(), "onto_commit=" + pin + "\n")
+            output = root / "outputs"
+            output.write_text("previous=value\n", encoding="utf-8")
+            with patch.object(ci_checks, "ROOT", root):
+                self.assertEqual(ci_checks.main(["report-onto-ref", "--github-output", str(output)]), 0)
+            self.assertEqual(output.read_text(encoding="utf-8"), "previous=value\nonto_commit=" + pin + "\n")
 
     def test_report_checkout_pins_real_git_and_cleans_failed_or_temporary_checkout(self):
         import subprocess
@@ -136,19 +162,21 @@ class RegenerationContractTests(unittest.TestCase):
                 "commit", "-qm", "frozen input")
             commit = git("rev-parse", "HEAD")
             (root / "pyproject.toml").write_text(
-                '[tool.taxontoy.reports]\notl_commit = "' + commit + '"\n', encoding="utf-8")
+                '[tool.taxontoy.reports]\notl_commit = "' + commit + '"\nonto_commit = "' + commit + '"\n', encoding="utf-8")
 
-            with ci_checks._report_checkout(root, source) as checkout:
+            with ci_checks._report_checkout(root, source, "OnTautoLogy") as checkout:
                 self.assertEqual(checkout, source)
             self.assertTrue(source.exists())
+            with ci_checks._report_checkout(root, source, "ONTO") as checkout:
+                self.assertEqual(checkout, source)
             (source / "input.json").write_text("changed\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not clean"):
-                with ci_checks._report_checkout(root, source):
+                with ci_checks._report_checkout(root, source, "OnTautoLogy"):
                     self.fail("dirty checkout accepted")
             git("restore", "input.json")
             (source / "untracked.py").touch()
             with self.assertRaisesRegex(ValueError, "not clean"):
-                with ci_checks._report_checkout(root, source):
+                with ci_checks._report_checkout(root, source, "OnTautoLogy"):
                     self.fail("untracked source accepted")
             (source / "untracked.py").unlink()
             (source / "input.json").write_text("new revision\n", encoding="utf-8")
@@ -156,25 +184,33 @@ class RegenerationContractTests(unittest.TestCase):
             git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                 "commit", "-qm", "new revision")
             with self.assertRaisesRegex(ValueError, "declared commit"):
-                with ci_checks._report_checkout(root, source):
+                with ci_checks._report_checkout(root, source, "OnTautoLogy"):
                     self.fail("wrong revision accepted")
+            with self.assertRaisesRegex(ValueError, "declared commit"):
+                ci_checks.cmd_regenerate(root, onto_dir=source)
+            self.assertFalse((root / "build").exists())
 
             # Supply the frozen commit from a real local Git repository, without network.
             target = root / "otl"
             execute = cli_args.run_command
             def local_fetch(command, **kwargs):
-                args = [str(source) if arg == "https://github.com/myon-bioinformatics/OnTautoLogy"
+                args = [str(source) if arg in ("https://github.com/myon-bioinformatics/OnTautoLogy",
+                                          "https://github.com/myon-bioinformatics/ONTO")
                         else arg for arg in command.argv]
                 return execute(cli_args.Command(args), **kwargs)
 
             with patch.object(cli_args, "run_command", side_effect=local_fetch):
-                with ci_checks._report_checkout(root, target) as checkout:
+                with ci_checks._report_checkout(root, target, "OnTautoLogy") as checkout:
+                    self.assertEqual((checkout / "input.json").read_text(encoding="utf-8"), "{}\n")
+            self.assertFalse(target.exists())
+            with patch.object(cli_args, "run_command", side_effect=local_fetch):
+                with ci_checks._report_checkout(root, target, "ONTO") as checkout:
                     self.assertEqual((checkout / "input.json").read_text(encoding="utf-8"), "{}\n")
             self.assertFalse(target.exists())
             with patch.object(cli_args, "run_command",
                               side_effect=subprocess.CalledProcessError(1, ["git", "fetch"])):
                 with self.assertRaises(subprocess.CalledProcessError):
-                    with ci_checks._report_checkout(root, target):
+                    with ci_checks._report_checkout(root, target, "OnTautoLogy"):
                         self.fail("failed fetch accepted")
             self.assertFalse(target.exists())
 
