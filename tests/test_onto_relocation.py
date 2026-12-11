@@ -25,7 +25,7 @@ class OntoRelocationTests(unittest.TestCase):
                 dest = stage / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, dest)
-            for name in ("__init__.py", "knowledgegraph.py", "ontology.py"):
+            for name in ("__init__.py", "knowledgegraph.py", "graph_algorithms.py", "ontology.py"):
                 dest = stage / "ONTO/ontolib" / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(onto / "ontolib" / name, dest)
@@ -138,6 +138,9 @@ class OntoRelocationTests(unittest.TestCase):
             # The old layout by itself must not be accepted.
             result = xprobe.relocation_probe(stage, layout, observe=observe,
                                       delete_files=["ONTO/ontolib/knowledgegraph.py"])
+            self.assertEqual(result["status"], "deletion_failed", result)
+            result = xprobe.relocation_probe(stage, layout, observe=observe,
+                                      delete_files=["ONTO/ontolib/graph_algorithms.py"])
             self.assertEqual(result["status"], "deletion_failed", result)
             # Reintroduce the former marker and import in the temporary resolver only.
             resolver = stage / "taxolib/onto_path.py"
