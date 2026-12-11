@@ -47,17 +47,19 @@ jobs:
         with:
           ref: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || github.sha }}
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/ONTO
-          # Merged ONTO revision with the canonical ontolib graph APIs.
-          ref: main
-          path: ONTO
-          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: latest
           python-version: ${{ matrix.python == '3.x' && '3' || matrix.python }}
+      - name: Read declared ONTO report revision
+        id: report-inputs
+        run: uv run --no-project python -S scripts/ci_checks.py report-onto-ref >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: ${{ steps.report-inputs.outputs.onto_commit }}
+          path: ONTO
+          persist-credentials: false
       # Run the product suite once; the later -S inference/regeneration checks retain runtime isolation.
       - name: Run tests with native JUnit
         run: uv run --no-project --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" --with pytest==9.1.1 python -m pytest -q tests --junitxml=reports/junit.xml
