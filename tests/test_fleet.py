@@ -136,6 +136,11 @@ class RegenerationContractTests(unittest.TestCase):
             with patch.object(ci_checks, "ROOT", root), contextlib.redirect_stdout(out):
                 self.assertEqual(ci_checks.main(["report-onto-ref"]), 0)
             self.assertEqual(out.getvalue(), "onto_commit=" + pin + "\n")
+            output = root / "outputs"
+            output.write_text("previous=value\n", encoding="utf-8")
+            with patch.object(ci_checks, "ROOT", root):
+                self.assertEqual(ci_checks.main(["report-onto-ref", "--github-output", str(output)]), 0)
+            self.assertEqual(output.read_text(encoding="utf-8"), "previous=value\nonto_commit=" + pin + "\n")
 
     def test_report_checkout_pins_real_git_and_cleans_failed_or_temporary_checkout(self):
         import subprocess

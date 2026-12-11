@@ -204,10 +204,16 @@ def main(argv: list[str] | None = None) -> int:
     regen.add_argument("--update", action="store_true", help="Overwrite committed outputs and remove temporary checkouts.")
     sub.add_parser("inference", help="Verify ONTO inference without env vars through the stdlib CLI.")
     sub.add_parser("follow-main-check", help="Run unittest against a temporary ONTO clone.")
-    sub.add_parser("report-onto-ref", help="Emit the declared ONTO report revision as a GitHub Actions output.")
+    report_ref = sub.add_parser("report-onto-ref", help="Emit the declared ONTO report revision as a GitHub Actions output.")
+    report_ref.add_argument("--github-output", type=Path, help="Append to the declared GitHub Actions output file.")
     args = parser.parse_args(argv)
     if args.command == "report-onto-ref":
-        print("onto_commit=" + _report_commit(ROOT, "ONTO"))
+        record = "onto_commit=" + _report_commit(ROOT, "ONTO") + "\n"
+        if args.github_output is None:
+            sys.stdout.write(record)
+        else:
+            with args.github_output.open("a", encoding="utf-8") as stream:
+                stream.write(record)
         return 0
     if args.command == "regenerate":
         return cmd_regenerate(ROOT, update=args.update)

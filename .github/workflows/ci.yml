@@ -55,7 +55,7 @@ jobs:
           python-version: ${{ matrix.python == '3.x' && '3' || matrix.python }}
       - name: Read declared ONTO report revision
         id: report-inputs
-        run: uv run --no-project python -S scripts/ci_checks.py report-onto-ref >> "$GITHUB_OUTPUT"
+        run: uv run --no-project python -S scripts/ci_checks.py report-onto-ref --github-output "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
