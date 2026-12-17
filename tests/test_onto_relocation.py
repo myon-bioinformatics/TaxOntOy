@@ -63,7 +63,21 @@ class OntoRelocationTests(unittest.TestCase):
                     results.append(result.stdout)
                 return b"\n".join(results)
 
-            result = xprobe.relocation_probe(stage, layout, observe=observe, delete_files=legacy)
+            # The three positive mutations start from exactly the same staged
+            # bytes and deterministic CLI observer. Reuse only their clean
+            # baseline; each candidate still gets its own workspace and calls.
+            launcher = stage / "taxontoy.py"
+            source = launcher.read_bytes()
+            rename = {"taxontoy.py": {"_load_onto_module": "_probe_onto_module"}}
+            moved = dict(layout, **{"taxontoy.py": "probe_taxontoy.py"})
+            reports = xprobe.relocation_probe_batch(stage, [
+                {"files": layout, "delete_files": legacy},
+                {"files": layout, "python_renames": rename},
+                {"files": moved, "python_renames": rename},
+            ], observe=observe)
+            self.assertEqual([report["baseline_reused"] for report in reports],
+                             [False, True, True])
+            result = reports[0]
             self.assertEqual(result["status"], "pass", result)
             self.assertEqual(result["baseline_sha256"], result["candidate_sha256"])
             self.assertTrue(result["candidate_attempted"])
@@ -71,14 +85,8 @@ class OntoRelocationTests(unittest.TestCase):
 
             # The public CLI and its JSON are unchanged by an internal name
             # mutation, even when the launcher itself changes file name.
-            launcher = stage / "taxontoy.py"
-            source = launcher.read_bytes()
-            rename = {"taxontoy.py": {"_load_onto_module": "_probe_onto_module"}}
-            moved = dict(layout, **{"taxontoy.py": "probe_taxontoy.py"})
-            for trial, paths in ((layout, 0), (moved, 1)):
+            for report, paths in zip(reports[1:], (0, 1), strict=True):
                 with self.subTest(relative_paths_changed=paths):
-                    report = xprobe.relocation_probe(stage, trial, observe=observe,
-                                                     python_renames=rename)
                     self.assertEqual(report["status"], "pass", report)
                     self.assertTrue(report["candidate_attempted"])
                     self.assertEqual(report["baseline_sha256"], result["baseline_sha256"])
