@@ -1,7 +1,8 @@
-"""Validate TaxOntOy's relation table, measure coverage, and rank unclassified names.
+"""Validate TaxOntOy's relation table, measure coverage, rank unclassified names,
+and check repository and structure graphs.
 
 The table, manifest, and repository graph default to the files beside this
-program. coverage resolves ONTO when it runs, and not before.
+program. coverage and structure resolve ONTO when they run, and not before.
 """
 from __future__ import annotations
 
@@ -2078,8 +2079,8 @@ def main(argv=None):
 
     props = commands.add_parser("properties", allow_abbrev=False, help="report declared property violations with the offending edges")
     props.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.json)")
-    props.add_argument("--graph", type=Path,help="repository graph JSON (default: built from --manifest)")
-    props.add_argument("--manifest", type=Path,help="repository manifest (default: the bundled fixtures/repos/manifest.json)")
+    props.add_argument("--graph", type=Path,help="repository graph JSON (default: the bundled fixtures/repos/graph.json)")
+    props.add_argument("--manifest", type=Path,help="build the graph from this repository manifest instead of --graph")
     props.add_argument("--strict", action="store_true", help="exit 2 when a declared property is violated")
     _add_format(props, "json")
 
@@ -2088,8 +2089,8 @@ def main(argv=None):
         help="diff repos workflow-pin edges against a gh_identity pin-audit file",
     )
     reconcile.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.json)")
-    reconcile.add_argument("--graph", type=Path,help="repository graph JSON (default: built from --manifest)")
-    reconcile.add_argument("--manifest", type=Path,help="repository manifest (default: the bundled fixtures/repos/manifest.json)")
+    reconcile.add_argument("--graph", type=Path,help="repository graph JSON (default: the bundled fixtures/repos/graph.json)")
+    reconcile.add_argument("--manifest", type=Path,help="build the graph from this repository manifest instead of --graph")
     reconcile.add_argument("--pin-audit", type=Path, help="gh-identity-pin-audit/1 JSON; TOO does not call GitHub")
     reconcile.add_argument("--repo", help="workflow repository the pin-audit file describes")
     reconcile.add_argument("--strict", action="store_true", help="exit 2 when the pin sets differ")
