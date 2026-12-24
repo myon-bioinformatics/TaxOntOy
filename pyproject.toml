@@ -22,7 +22,7 @@ py-modules = ["taxontoy"]
 packages = ["taxolib"]
 
 [tool.setuptools.package-data]
-taxolib = ["checkout-roots.json", "ONTO-LICENSE"]
+taxolib = ["checkout-roots.json", "ONTO-LICENSE", "emoji-moods.toon"]
 
 [tool.taxontoy.reports]
 # Immutable inputs for the committed coverage and ranking reports, not a moving vendor.
