@@ -1,0 +1,86 @@
+schema: pswb-page/1
+title: TaxOntOy 利用ガイド
+theme: modern
+description: OnTautoLogy の第一弾（監査）・第二弾（概念）・第三弾（事例）の関係を、分析したい意味に対応づける最小の分類表と、その検査コマンド。
+icon: ./icon.png
+favicon: ./favicon.png
+blocks[3]:
+  - type: badges
+    items[3]: 🗂️ 関係の分類表,🧰 検査は標準ライブラリのみ,🐍 Python 3.12+
+  - type: tabs
+    id: guide
+    tabs[2]:
+      - label: 🧩 機能一覧
+        blocks[2]:
+          - type: section
+            title: 📥 取得
+            blocks[2]{type,text}:
+              text,Python 3.12+ と git が必要です。以下の例はリポジトリ全体を取得して実行します。
+              output,"git clone https://github.com/myon-bioinformatics/TaxOntOy.git\ncd TaxOntOy"
+          - type: section
+            title: ▶️ 実行
+            blocks[3]:
+              - type: card
+                title: ✅ 分類表を検査
+                text: 形・向き・性質の宣言を確かめます。 まず分類表そのものを確認する段階です。実際のグラフの関係まで分類できたかを調べるときは、次の coverage に対象グラフを渡し、未分類の関係が残っていないかを見ます。
+                blocks[1]{type,text}:
+                  output,$ python -S taxontoy.py validate otl-relations.json
+              - type: card
+                title: 🧮 グラフとの対応を数える
+                text: 3つの弾のグラフ JSON を渡します。
+                blocks[1]{type,text}:
+                  output,"$ python -S taxontoy.py coverage otl-relations.json \\\n    --graph audit=build/audit.json \\\n    --graph concepts=build/concepts.json \\\n    --graph cases=build/cases.json \\\n    --onto-root ../ONTO \\\n    --format json"
+              - type: card
+                title: ❓ ヘルプ
+                text: サブコマンドの一覧です。
+                blocks[1]{type,text}:
+                  output,$ python -S taxontoy.py --help
+      - label: 🔬 検証ガイド
+        blocks[1]:
+          - type: runbook
+            id: verify
+            books[2]:
+              - label: 🐍 python
+                intro: 🤖 のついた手順は CI で実際に動かし、出た結果をそのまま載せています。
+                runbook:
+                  key: taxontoy/python
+                  steps[4]:
+                    - id: get
+                      title: 📥 ファイルを置く
+                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/TaxOntOy/main/taxontoy.py"
+                      needs: 🌐 ネットワーク
+                    - id: help
+                      title: ❓ ヘルプ
+                      command: python -S taxontoy.py --help
+                      run: true
+                    - id: validate
+                      title: ✅ 分類表を検査
+                      command: python -S taxontoy.py validate otl-relations.json
+                      run: true
+                    - id: coverage
+                      title: 🧮 グラフとの対応を数える
+                      command: python -S taxontoy.py coverage otl-relations.json --graph audit=build/audit.json --onto-root ../ONTO --format json
+                      needs: 🧭 ONTO の checkout と build/*.json
+              - label: ⚡ uv
+                intro: uv があれば Python の版を気にせず動きます。
+                runbook:
+                  key: taxontoy/uv
+                  steps[2]:
+                    - id: get
+                      title: 📥 ファイルを置く
+                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/TaxOntOy/main/taxontoy.py"
+                      needs: 🌐 ネットワーク
+                    - id: help
+                      title: ❓ ヘルプ
+                      command: uv run --no-project python -S taxontoy.py --help
+                      run: true
+  - type: section
+    title: 🔗 リンク
+    blocks[1]:
+      - type: links
+        items[5]{label,href}:
+          📦 リポジトリ,"https://github.com/myon-bioinformatics/TaxOntOy"
+          📖 README,"https://github.com/myon-bioinformatics/TaxOntOy#readme"
+          🗂️ otl-relations.json,"https://github.com/myon-bioinformatics/TaxOntOy/blob/main/otl-relations.json"
+          🕸️ OnTautoLogy,"https://github.com/myon-bioinformatics/OnTautoLogy"
+          🧭 TopOntoLogy,"https://github.com/myon-bioinformatics/TopOntoLogy"
