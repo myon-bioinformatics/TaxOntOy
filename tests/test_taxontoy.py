@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLE = ROOT / "otl-relations.json"
+TABLE = ROOT / "otl-relations.toon"
 _coverage_workspace = tempfile.TemporaryDirectory(prefix="taxontoy-lines-")
 atexit.register(_coverage_workspace.cleanup)
 _COVER_DIR = Path(_coverage_workspace.name)
@@ -108,7 +108,7 @@ def fixture_graphs():
 class TaxonomyRelationSeparationTests(unittest.TestCase):
     def test_shared_concept_and_execution_dependency_are_independent(self):
         """Use TaxOntOy vocabulary and ONTO traversal without a new graph engine."""
-        table = json.loads(TABLE.read_text(encoding="utf-8"))
+        table = taxontoy.parse_table(TABLE.read_text(encoding="utf-8"))
         self.assertEqual(taxontoy.validate_document(table), [])
         hierarchy = {name for name, kind in table["concepts"].items()
                      if kind == "hierarchy"}
@@ -173,10 +173,18 @@ class CheckedInTableTests(unittest.TestCase):
         self.assertEqual(from_file, report)
         malformed = run(["validate", "-", "--json"], input_text='{"x":1,"x":2}')
         self.assertNotEqual(malformed.returncode, 0)
-        self.assertIn("duplicate key", malformed.stderr)
+        self.assertIn("duplicate JSON key", malformed.stderr)
+
+    def test_bundled_table_is_canonical_toon(self):
+        """📜 The TOON original reads back to its own text through Ironmate's writer (stable round trip)."""
+        from taxolib import load_cli_args
+
+        reader = load_cli_args().load_vendored("taxontoy_json_structure", ROOT / "vendor/json_structure.py")
+        text = TABLE.read_text(encoding="utf-8")
+        self.assertEqual(reader.dump_toon(taxontoy.parse_table(text)), text)
 
     def test_table_valid_and_tol_can_read_class_strings(self):
-        data = json.loads(TABLE.read_text(encoding="utf-8"))
+        data = taxontoy.parse_table(TABLE.read_text(encoding="utf-8"))
         self.assertEqual(taxontoy.validate_document(data), [])
         concepts = data["concepts"]
         self.assertEqual(concepts["narrower"], "hierarchy")
@@ -200,7 +208,7 @@ class CheckedInTableTests(unittest.TestCase):
         self.assertEqual(data["properties"]["relations"]["belongsTo"]["range"]["types"], ["Repository"])
 
     def test_repos_profile_is_optional_on_a_version_2_table(self):
-        data = json.loads(TABLE.read_text(encoding="utf-8"))
+        data = taxontoy.parse_table(TABLE.read_text(encoding="utf-8"))
         del data["repos"]
         del data["excluded"]["repos"]
         for name in ("consumes", "subtree", "vendor", "workflow-pin"):
@@ -238,8 +246,8 @@ class CheckedInTableTests(unittest.TestCase):
         self.assertEqual(sys.path, before)
 
     def test_cli_validate_json_is_deterministic_and_records_provenance(self):
-        first = run(["validate", "otl-relations.json", "--format", "json"])
-        second = run(["validate", "otl-relations.json", "--json"])
+        first = run(["validate", "otl-relations.toon", "--format", "json"])
+        second = run(["validate", "otl-relations.toon", "--json"])
         self.assertEqual(first.returncode, 0)
         self.assertEqual(first.stdout, second.stdout)
         payload = json.loads(first.stdout)
@@ -253,13 +261,13 @@ class CheckedInTableTests(unittest.TestCase):
         self.assertEqual(by_key[("relation", "dependsOn", "inverse_of")]["relation"], "blocks")
         self.assertEqual(by_key[("relation", "narrower", "disjoint_with")]["relation"], "similarTo")
         self.assertNotIn("relation", by_key[("class", "similarity", "symmetric")])
-        text = run(["validate", "otl-relations.json", "--format", "text"])
+        text = run(["validate", "otl-relations.toon", "--format", "text"])
         self.assertEqual(text.returncode, 0, text.stderr + text.stdout)
         self.assertIn("property relation dependsOn inverse_of blocks since 2026-11-14", text.stdout)
         self.assertIn("property relation narrower disjoint_with similarTo since 2026-11-15", text.stdout)
         self.assertIn("property class similarity symmetric since 2026-11-15", text.stdout)
         self.assertEqual(payload["inputs"], [{
-            "path": "otl-relations.json",
+            "path": "otl-relations.toon",
             "sha256": hashlib.sha256(TABLE.read_bytes()).hexdigest(),
         }])
 
@@ -269,7 +277,7 @@ class CheckedInTableTests(unittest.TestCase):
         self.assertIn("disagree", result.stderr)
 
     def test_swapping_a_class_makes_validate_fail(self):
-        data = json.loads(TABLE.read_text(encoding="utf-8"))
+        data = taxontoy.parse_table(TABLE.read_text(encoding="utf-8"))
         data["concepts"]["narrower"] = "similarity"
         with tempfile.TemporaryDirectory() as tmp:
             path = write_json(tmp, "table.json", data)
@@ -278,13 +286,17 @@ class CheckedInTableTests(unittest.TestCase):
         self.assertIn("requires mutual", result.stdout)
 
     def test_duplicate_key_is_rejected(self):
-        text = '{"schema":"taxontoy-relations/1","audit":{"dependsOn":"dependency","dependsOn":"overlap"}}'
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "table.json"
-            path.write_text(text, encoding="utf-8")
-            result = run(["validate", str(path)])
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("duplicate key", result.stderr)
+        json_text = '{"schema":"taxontoy-relations/1","audit":{"dependsOn":"dependency","dependsOn":"overlap"}}'
+        toon_text = "schema: taxontoy-relations/1\naudit:\n  dependsOn: dependency\n  dependsOn: overlap\n"
+        for name, text, message in (("table.json", json_text, "duplicate JSON key"),
+                                    ("table.toon", toon_text, "Duplicate key 'dependsOn'")):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / name
+                path.write_text(text, encoding="utf-8")
+                result = run(["validate", str(path)])
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
+
 
 
 class CoverageTests(unittest.TestCase):
@@ -709,7 +721,7 @@ class CoveragePathTests(unittest.TestCase):
         env["TAXONTOY_TABLE"] = "/no/such/table.json"
         no_table = run(["validate", "--json"], env=env)
         self.assertEqual(no_table.returncode, 0, no_table.stderr + no_table.stdout)
-        self.assertEqual(json.loads(no_table.stdout)["inputs"][0]["path"], "otl-relations.json")
+        self.assertEqual(json.loads(no_table.stdout)["inputs"][0]["path"], "otl-relations.toon")
 
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "empty"
@@ -893,7 +905,7 @@ class CoveragePathTests(unittest.TestCase):
                     taxontoy._onto_root(directory)
             with mock.patch.object(taxontoy.Path, "relative_to", side_effect=RuntimeError("nope")):
                 with self.assertRaises(RuntimeError):
-                    taxontoy._bundled("otl-relations.json")
+                    taxontoy._bundled("otl-relations.toon")
                 with self.assertRaises(RuntimeError):
                     taxontoy._display_path(directory)
             with mock.patch.object(onto_path, "explicit_from_argv", side_effect=RuntimeError("nope")):
@@ -1314,7 +1326,7 @@ class PropertyValidationTests(unittest.TestCase):
         self.assertIn("malformed audit: 1", result.stdout)
 
     def test_checked_in_properties_are_consistent(self):
-        data = json.loads(TABLE.read_text(encoding="utf-8"))
+        data = taxontoy.parse_table(TABLE.read_text(encoding="utf-8"))
         self.assertEqual(taxontoy.validate_document(data), [])
         self.assertEqual(
             data["properties"]["relations"]["dependsOn"]["inverse_of"]["relation"],
@@ -1492,10 +1504,10 @@ class CandidateTests(unittest.TestCase):
         self.assertIn("note polysemy: skipped; nodes have no type", result.stdout)
 
     def test_padded_table_argument_is_stripped(self):
-        result = run(["validate", "  otl-relations.json  ", "--json"])
+        result = run(["validate", "  otl-relations.toon  ", "--json"])
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
-        self.assertEqual(payload["inputs"][0]["path"], "otl-relations.json")
+        self.assertEqual(payload["inputs"][0]["path"], "otl-relations.toon")
 
     def test_padded_graph_paths_are_stripped(self):
         onto = require_onto()
@@ -1767,7 +1779,7 @@ class RankUnclassifiedTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
         self.assertEqual(payload["profile"], "concepts")
-        self.assertTrue(any(item["path"].endswith("otl-relations.json") for item in payload["inputs"]))
+        self.assertTrue(any(item["path"].endswith("otl-relations.toon") for item in payload["inputs"]))
         self.assertTrue(any(item["path"] == str(graph) for item in payload["inputs"]))
 
     def test_bad_inputs_fail_without_writing(self):
@@ -1778,7 +1790,7 @@ class RankUnclassifiedTests(unittest.TestCase):
             missing_table = run(["rank-unclassified", str(graph), "--profile", "audit"], env=env)
             self.assertEqual(missing_table.returncode, 0, missing_table.stderr + missing_table.stdout)
             self.assertTrue(any(
-                item["path"].endswith("otl-relations.json")
+                item["path"].endswith("otl-relations.toon")
                 for item in json.loads(missing_table.stdout)["inputs"]
             ))
 
@@ -2006,7 +2018,7 @@ def _ranking_snapshot(module, graph_path, table_path):
     import io
     from contextlib import redirect_stderr, redirect_stdout
 
-    table = json.loads(Path(table_path).read_text(encoding="utf-8"))
+    table = taxontoy.parse_table(Path(table_path).read_text(encoding="utf-8"))
     edges = json.loads(Path(graph_path).read_text(encoding="utf-8"))["edges"]
     try:
         module.rank_unclassified(table, edges, "nope")
@@ -2149,12 +2161,12 @@ class RepoRelationTests(unittest.TestCase):
         self.assertEqual(rebuilt.returncode, 0, rebuilt.stderr)
         self.assertEqual(json.loads(rebuilt.stdout)["edges"], edges)
         checked = run([
-            "properties", "otl-relations.json", "--graph", "fixtures/repos/graph.json", "--format", "text",
+            "properties", "otl-relations.toon", "--graph", "fixtures/repos/graph.json", "--format", "text",
         ])
         self.assertEqual(checked.returncode, 0, checked.stderr + checked.stdout)
         self.assertIn("double_distribution 0", checked.stdout)
         checked_json = run([
-            "properties", "otl-relations.json", "--graph", "fixtures/repos/graph.json", "--format", "json",
+            "properties", "otl-relations.toon", "--graph", "fixtures/repos/graph.json", "--format", "json",
         ])
         self.assertEqual(checked_json.returncode, 0, checked_json.stderr + checked_json.stdout)
         live = json.loads(checked_json.stdout)
@@ -3075,7 +3087,7 @@ class RepoMutationTests(unittest.TestCase):
             ),
         ]
         manifest = ROOT / "fixtures" / "repos" / "manifest.json"
-        table = ROOT / "otl-relations.json"
+        table = ROOT / "otl-relations.toon"
         graph = ROOT / "fixtures" / "repos" / "graph.json"
         golden = _repo_snapshot(taxontoy, manifest, table, graph)
         self.assertEqual(golden, _repo_snapshot(taxontoy, manifest, table, graph))
@@ -3109,8 +3121,8 @@ def _repo_snapshot(module, manifest, table, graph):
         {"kind": "narrower", "source": "p", "target": "c"},
         {"kind": "similarTo", "source": "p", "target": "c"},
     ]
-    catalog = json.loads(Path(table).read_text(encoding="utf-8"))
-    one_way = json.loads(Path(table).read_text(encoding="utf-8"))
+    catalog = taxontoy.parse_table(Path(table).read_text(encoding="utf-8"))
+    one_way = taxontoy.parse_table(Path(table).read_text(encoding="utf-8"))
     one_way["properties"]["relations"]["vendor"]["disjoint_with"] = [{
         "relation": "subtree", "since": "2026-11-21", "reason": "one way",
     }]
@@ -3320,7 +3332,7 @@ class RelationV3Tests(unittest.TestCase):
         self.assertNotIn("alias_of", text.stdout)
 
     def test_version_2_table_still_reads_after_the_checked_in_table_moved_to_v3(self):
-        data = json.loads(TABLE.read_text(encoding="utf-8"))
+        data = taxontoy.parse_table(TABLE.read_text(encoding="utf-8"))
         data["schema"] = taxontoy.SCHEMA_V2
         for wave, entries in list(data["excluded"].items()):
             data["excluded"][wave] = [item["relation"] for item in entries] if entries and isinstance(entries[0], dict) else list(entries)
@@ -3776,7 +3788,7 @@ class RelationV3Tests(unittest.TestCase):
             }
             lone_path = write_json(tmp, "lone.json", lone)
             listed = run([
-                "reconcile", str(ROOT / "otl-relations.json"),
+                "reconcile", str(ROOT / "otl-relations.toon"),
                 "--manifest", str(ROOT / "fixtures" / "repos" / "manifest.json"),
                 "--pin-audit", str(lone_path),
                 "--repo", "myon-bioinformatics/OnTautoLogy",

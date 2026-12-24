@@ -29,7 +29,7 @@ jobs:
         with:
           candidate-versions: "3.12"
           case: >-
-            {"script":"taxontoy.py","args":["validate","otl-relations.json","--json"]}
+            {"script":"taxontoy.py","args":["validate","otl-relations.toon","--json"]}
       - name: Verify report-input contracts at the supported Python floor
         run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p test_fleet.py -k RegenerationContractTests
 
