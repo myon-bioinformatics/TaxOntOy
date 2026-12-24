@@ -22,7 +22,7 @@ ONTO_FLAG = "--onto-root"
 
 TAXONTOY_ENV = "TAXONTOY_ROOT"
 TAXONTOY_DIRNAME = "TaxOntOy"
-TAXONTOY_MARKER = "otl-relations.json"
+TAXONTOY_MARKER = "otl-relations.toon"
 TAXONTOY_MODULES = ()
 TAXONTOY_FLAG = "--taxontoy-root"
 
