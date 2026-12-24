@@ -4,7 +4,9 @@
 
 <img src="https://myon-bioinformatics.github.io/TaxOntOy/icon.png" width="160" height="160" alt="TaxOntOy アイコン">
 
-[otl-relations.json](otl-relations.json) は OnTautoLogy の第一弾（監査）、第二弾（概念）、第三弾（事例）の関係を、分析したい意味に対応づける最小の分類表です。キーは OTL のグラフ JSON に現れる関係名です。元の辺の向きと ID を保持します。
+[otl-relations.toon](otl-relations.toon) は OnTautoLogy の第一弾（監査）、第二弾（概念）、第三弾（事例）の関係を、分析したい意味に対応づける最小の分類表です。キーは OTL のグラフ JSON に現れる関係名です。元の辺の向きと ID を保持します。
+
+📜 表の原本は TOON です。`taxontoy` は Ironmate の `parse_json_or_toon`（`vendor/json_structure.py`、TOON コーデックは `vendor/toon_format/`、どちらも `vendor.lock.json` で固定）で読むので、引数や標準入力に渡す表は TOON でも JSON でもかまいません。
 
 <img src="https://myon-bioinformatics.github.io/TaxOntOy/favicon.png" alt="" width="32" height="32"> [ファビコン（32 × 32）](https://myon-bioinformatics.github.io/TaxOntOy/favicon.png)
 
@@ -95,7 +97,7 @@ Taxonomy は CI のクリティカルパスに限定しません。検査、科�
 
 `taxontoy reconcile` は、`repos` の `workflow-pin` 辺と、gh_identity の `pin-audit` が書いた `gh-identity-pin-audit/1` の JSON を集合として比べます。TOO は GitHub も gh_identity も呼びません。監査ファイルは `--pin-audit` です。`--repo` はその監査が対象にした workflow のあるリポジトリです。ピンは source、workflow の path、固定先、SHA で一意です。SHA とリポジトリ名は小文字に揃えます。同じ source、path、固定先で SHA だけが違う組は `different_sha` です。片方にしか無いピンは `only_taxontoy` と `only_pin_audit` です。SHA まで同じ組は `same` です。名前を伏せた `unavailable` は件数だけを `skipped` に入れ、リポジトリ名は出しません。差が無いときは 0、あるときは 1、`--strict` のときは 2 です。
 
-辺の関係名は `kind` があればそれ、無ければ `relation` です。表を省くと、このプログラムの隣にある `otl-relations.json` を使います。`properties` と `reconcile` でグラフもマニフェストも省くと `fixtures/repos/graph.json` を使います。循環検出とトポロジカル順は ONTO の `ontolib/graph_algorithms.py` を、`coverage` と下記の `structure` で使います。ONTO の場所は `--onto-root`、環境変数 `ONTO_ROOT`、隣の `../ONTO`、そこから上へ辿った checkout の順です。マーカー `ontolib/knowledgegraph.py` があるディレクトリだけを checkout とみなします。見つからないときは、設定する環境変数の名前を含む日本語のエラーで止まります。`--onto-root` に空白だけを渡すと、そこでは止め、`ONTO_ROOT` には落ちません。`ONTO_ROOT` が空白だけなら未設定として推定に進みます。`validate` や `--help` など ONTO を使わないコマンドは、checkout が無くても動きます。
+辺の関係名は `kind` があればそれ、無ければ `relation` です。表を省くと、このプログラムの隣にある `otl-relations.toon` を使います。`properties` と `reconcile` でグラフもマニフェストも省くと `fixtures/repos/graph.json` を使います。循環検出とトポロジカル順は ONTO の `ontolib/graph_algorithms.py` を、`coverage` と下記の `structure` で使います。ONTO の場所は `--onto-root`、環境変数 `ONTO_ROOT`、隣の `../ONTO`、そこから上へ辿った checkout の順です。マーカー `ontolib/knowledgegraph.py` があるディレクトリだけを checkout とみなします。見つからないときは、設定する環境変数の名前を含む日本語のエラーで止まります。`--onto-root` に空白だけを渡すと、そこでは止め、`ONTO_ROOT` には落ちません。`ONTO_ROOT` が空白だけなら未設定として推定に進みます。`validate` や `--help` など ONTO を使わないコマンドは、checkout が無くても動きます。
 
 `coverage` の分類済み関係は `relations` に出ます。JSON の欄は `class`、`direction`、`edges`、`acyclic`、`symmetric`、`cycle_samples` です。text では `relation 名前 class クラス direction 向き edges 辺数 acyclic yes|no symmetric yes|no cycle_samples 件数` の 1 行です。`class` はその関係の分類、`direction` は表に書いた向き、`edges` は辺の本数、`symmetric` は辺が互いに逆向きにも揃っているかです。閉路の報告に載るのは、`acyclic`（非循環かどうか）と `cycle_samples`（サンプル閉路の件数）だけです。ノード ID は出しません。`structure` の出力は JSON だけで、包含のノード列とエラーの端点を含みます。欄は後述します。
 
@@ -114,23 +116,23 @@ Taxonomy は CI のクリティカルパスに限定しません。検査、科�
 長いオプション名は省略せず指定します。ONTO の場所は `--onto-root` または `ONTO_ROOT` で明示できます。
 
 ```sh
-python -S taxontoy.py validate otl-relations.json
-python -S taxontoy.py coverage otl-relations.json \
+python -S taxontoy.py validate otl-relations.toon
+python -S taxontoy.py coverage otl-relations.toon \
   --graph audit=build/audit.json \
   --graph concepts=build/concepts.json \
   --graph cases=build/cases.json \
   --onto-root ../ONTO \
   --format json
-python -S taxontoy.py candidates otl-relations.json \
+python -S taxontoy.py candidates otl-relations.toon \
   --graph audit=build/audit.json \
   --graph concepts=build/concepts.json \
   --graph cases=build/cases.json \
   --format json
-python -S taxontoy.py rank-unclassified build/audit.json otl-relations.json \
+python -S taxontoy.py rank-unclassified build/audit.json otl-relations.toon \
   --profile audit \
   --format json
 python -S taxontoy.py graph --manifest fixtures/repos/manifest.json --format json
-python -S taxontoy.py properties otl-relations.json \
+python -S taxontoy.py properties otl-relations.toon \
   --graph fixtures/repos/graph.json \
   --format json
 ONTO_ROOT=../ONTO uv run --no-project python -S -m unittest discover -s tests -v

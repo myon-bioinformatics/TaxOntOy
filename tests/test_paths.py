@@ -104,7 +104,7 @@ class CliResolutionTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, (args, result.stderr))
             self.assertNotIn("Traceback", result.stderr)
             self.assertNotIn("ONTO_ROOT", result.stderr)
-        validated = run(["validate", "--json", "--", str(ROOT / "otl-relations.json")], env=env)
+        validated = run(["validate", "--json", "--", str(ROOT / "otl-relations.toon")], env=env)
         self.assertEqual(validated.returncode, 0, validated.stderr)
         self.assertTrue(json.loads(validated.stdout)["ok"])
 
@@ -113,7 +113,7 @@ class CliResolutionTests(unittest.TestCase):
             result = run(["validate", "--json"], cwd=tmp, env=_cleared_env())
         self.assertEqual(result.returncode, 0, result.stderr)
         recorded = json.loads(result.stdout)["inputs"][0]["path"]
-        self.assertEqual(Path(recorded), ROOT / "otl-relations.json")
+        self.assertEqual(Path(recorded), ROOT / "otl-relations.toon")
 
     def test_short_command_infers_a_sibling_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -124,7 +124,8 @@ class CliResolutionTests(unittest.TestCase):
             onto.mkdir()
             _touch(onto / MARKER, STUB)
             shutil.copy(ROOT / "taxontoy.py", project / "taxontoy.py")
-            shutil.copytree(ROOT / "taxolib", project / "taxolib", ignore=shutil.ignore_patterns("__pycache__"))
+            for name in ("taxolib", "vendor"):
+                shutil.copytree(ROOT / name, project / name, ignore=shutil.ignore_patterns("__pycache__"))
             table = write_json(project, "table.json", minimal_table())
             args = ["coverage", "table.json", "--format", "json"]
             for wave, payload in fixture_graphs().items():

@@ -167,8 +167,8 @@ def cmd_inference(root: Path) -> int:
                cwd=root, env=clean_env)
     report = json.loads(val.stdout)
     assert report["ok"] is True
-    expected_sha = hashlib.sha256((root / "otl-relations.json").read_bytes()).hexdigest()
-    assert report["inputs"] == [{"path": "otl-relations.json", "sha256": expected_sha}]
+    expected_sha = hashlib.sha256((root / "otl-relations.toon").read_bytes()).hexdigest()
+    assert report["inputs"] == [{"path": "otl-relations.toon", "sha256": expected_sha}]
     assert report["command"] == "validate"
 
     build_dir = root / "build"

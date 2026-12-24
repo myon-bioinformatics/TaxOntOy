@@ -105,11 +105,20 @@ def _read_json(path):
     return _parse_json(raw.decode("utf-8")), {"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
+def parse_table(text):
+    """📜 A classification table, TOON (the bundled original) or JSON, read strictly by Ironmate's reader.
+
+    Ironmate's ``ironlib/json_structure.py`` and its TOON codec are vendored under ``vendor/`` (vendor.lock.json).
+    """
+    from taxolib import load_cli_args
+
+    reader = load_cli_args().load_vendored("taxontoy_json_structure", Path(__file__).resolve().parent / "vendor/json_structure.py")
+    return reader.parse_json_or_toon(text)
+
+
 def _read_table(path):
-    if path != "-":
-        return _read_json(path)
-    raw = sys.stdin.buffer.read()
-    return _parse_json(raw.decode("utf-8")), {"path": path, "sha256": hashlib.sha256(raw).hexdigest()}
+    raw = Path(path).read_bytes() if path != "-" else sys.stdin.buffer.read()
+    return parse_table(raw.decode("utf-8")), {"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def _name_ok(value):
@@ -1892,7 +1901,7 @@ def _table_path(args):
     text = _clean(getattr(args, "table", None))
     if text:
         return text
-    return _bundled("otl-relations.json")
+    return _bundled("otl-relations.toon")
 
 
 def _manifest_path(args):
@@ -2046,11 +2055,11 @@ def main(argv=None):
     structure.add_argument("--output", type=Path,help="write the report here instead of stdout")
 
     validate = commands.add_parser("validate", allow_abbrev=False, help="check the classification table")
-    validate.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.json)")
+    validate.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.toon)")
     _add_format(validate, "text")
 
     cover = commands.add_parser("coverage", allow_abbrev=False, help="partition relation names in OTL graphs")
-    cover.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.json)")
+    cover.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.toon)")
     cover.add_argument("--graph", action="append", default=[], metavar="WAVE=PATH",help="OTL graph for one profile, audit|concepts|cases=PATH (repeatable)")
     cover.add_argument(
         "--onto-root", type=Path,
@@ -2060,7 +2069,7 @@ def main(argv=None):
     _add_format(cover, "json")
 
     candidates = commands.add_parser("candidates", allow_abbrev=False, help="report alias and property candidates without folding")
-    candidates.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.json)")
+    candidates.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.toon)")
     candidates.add_argument("--graph", action="append", default=[], metavar="WAVE=PATH",help="OTL graph for one profile, audit|concepts|cases=PATH (repeatable)")
     _add_format(candidates, "json")
 
@@ -2069,7 +2078,7 @@ def main(argv=None):
         help="rank relation names that are not classified for one profile",
     )
     rank.add_argument("graph", type=Path,help="OTL graph JSON with an edges array")
-    rank.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.json)")
+    rank.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.toon)")
     rank.add_argument("--profile", required=True, choices=WAVES,help="profile to rank for")
     _add_format(rank, "json")
 
@@ -2078,7 +2087,7 @@ def main(argv=None):
     _add_format(graph_cmd, "json")
 
     props = commands.add_parser("properties", allow_abbrev=False, help="report declared property violations with the offending edges")
-    props.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.json)")
+    props.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.toon)")
     props.add_argument("--graph", type=Path,help="repository graph JSON (default: the bundled fixtures/repos/graph.json)")
     props.add_argument("--manifest", type=Path,help="build the graph from this repository manifest instead of --graph")
     props.add_argument("--strict", action="store_true", help="exit 2 when a declared property is violated")
@@ -2088,7 +2097,7 @@ def main(argv=None):
         "reconcile", allow_abbrev=False,
         help="diff repos workflow-pin edges against a gh_identity pin-audit file",
     )
-    reconcile.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.json)")
+    reconcile.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.toon)")
     reconcile.add_argument("--graph", type=Path,help="repository graph JSON (default: the bundled fixtures/repos/graph.json)")
     reconcile.add_argument("--manifest", type=Path,help="build the graph from this repository manifest instead of --graph")
     reconcile.add_argument("--pin-audit", type=Path, help="gh-identity-pin-audit/1 JSON; TOO does not call GitHub")

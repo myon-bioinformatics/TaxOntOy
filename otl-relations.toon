@@ -1,0 +1,100 @@
+schema: taxontoy-relations/3
+audit:
+  dependsOn: dependency
+  duplicates: overlap
+concepts:
+  narrower: hierarchy
+  similarTo: similarity
+cases:
+  to_model: unknown-element
+  candidate: hypothesis
+  judgment: judgment-record
+  "holds true": affirmation
+repos:
+  consumes: dependency
+  subtree: hierarchy
+  vendor: dependency
+  "workflow-pin": dependency
+direction:
+  candidate: forward
+  dependsOn: forward
+  duplicates: undirected
+  "holds true": forward
+  judgment: forward
+  narrower: forward
+  similarTo: mutual
+  subtree: forward
+  to_model: forward
+  vendor: forward
+  "workflow-pin": forward
+  consumes: forward
+excluded:
+  audit[14]{relation,kind,since,reason}:
+    belongsTo,out_of_scope,2026-11-21,リポジトリへの所属であり、監査の依存や重なりではない。source は File、ActionsRun、Commit、PullRequest、Branch で、target は Repository である
+    blocks,out_of_scope,2026-11-21,dependsOn の逆向きとして足される辺であり、依存クラスの名前ではない
+    changesFile,out_of_scope,2026-11-21,ファイル変更の記録であり、監査の意味クラスではない
+    derived_from,out_of_scope,2026-11-21,由来の記録であり、この弾の意味クラスではない
+    hasBase,out_of_scope,2026-11-21,基点ブランチへの接続であり、意味クラスではない
+    hasHead,out_of_scope,2026-11-21,ヘッドへの接続であり、意味クラスではない
+    hasMain,out_of_scope,2026-11-21,main への接続であり、意味クラスではない
+    hasRun,out_of_scope,2026-11-21,実行への接続であり、意味クラスではない
+    has_status,out_of_scope,2026-11-21,状態の記録であり、意味クラスではない
+    integrates_into,out_of_scope,2026-11-21,統合先の記録であり、依存クラスには入れない
+    missingFromMain,out_of_scope,2026-11-21,main に無いことの記録であり、意味クラスではない
+    observes,out_of_scope,2026-11-21,観測の記録であり、依存や重なりのクラスではない
+    runsAt,out_of_scope,2026-11-21,実行時刻の記録であり、意味クラスではない
+    targetsBranch,out_of_scope,2026-11-21,対象ブランチの記録であり、意味クラスではない
+  concepts[6]{relation,kind,since,reason}:
+    derived_from,out_of_scope,2026-11-21,由来の記録であり、階層や類似のクラスではない
+    differentiaElement,out_of_scope,2026-11-21,種差の要素であり、階層や類似の関係ではない
+    genusElement,out_of_scope,2026-11-21,類の要素であり、階層や類似の関係ではない
+    hasElement,out_of_scope,2026-11-21,要素の所属であり、階層や類似の関係ではない
+    hasName,out_of_scope,2026-11-21,名前の記録であり、階層や類似の関係ではない
+    observes,out_of_scope,2026-11-21,観測の記録であり、階層や類似のクラスではない
+  cases: []
+  repos: []
+properties:
+  classes:
+    dependency:
+      acyclic:
+        since: 2026-11-14
+        reason: dependsOn の閉路は監査の完了順を止める
+    hierarchy[2:]{since,reason}:
+      acyclic: 2026-11-15,階層の循環は分類の誤りとして扱う
+      transitive: 2026-11-15,上位から下位への narrower は推移する
+    similarity:
+      symmetric:
+        since: 2026-11-15
+        reason: similarTo は両方向を別の辺として保存する
+  relations:
+    belongsTo:
+      domain:
+        types[5]: ActionsRun,Branch,Commit,File,PullRequest
+        since: 2026-11-21
+        reason: 監査グラフで Repository へ向かう belongsTo の source は File、ActionsRun、Commit、PullRequest、Branch である
+      range:
+        types[1]: Repository
+        since: 2026-11-21
+        reason: belongsTo の target は Repository だけである
+    blocks:
+      inverse_of:
+        relation: dependsOn
+        since: 2026-11-14
+        reason: blocks は dependsOn の逆向きとして監査グラフに足される
+    dependsOn:
+      inverse_of:
+        relation: blocks
+        since: 2026-11-14
+        reason: 監査グラフは dependsOn の逆向きを blocks として足す
+    narrower:
+      disjoint_with[1]{relation,since,reason}:
+        similarTo,2026-11-15,階層の端点は類似の端点と重ならない
+    similarTo:
+      disjoint_with[1]{relation,since,reason}:
+        narrower,2026-11-15,類似の端点は階層の端点と重ならない
+    subtree:
+      disjoint_with[1]{relation,since,reason}:
+        vendor,2026-11-21,同じリポジトリの同じパスを subtree と vendor の両方で配ると二重配布になる
+    vendor:
+      disjoint_with[1]{relation,since,reason}:
+        subtree,2026-11-21,同じリポジトリの同じパスを vendor と subtree の両方で配ると二重配布になる
