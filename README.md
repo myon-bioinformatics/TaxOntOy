@@ -197,14 +197,27 @@ TaxOntOy が利用する機能は、ONTO の `ontolib/graph_algorithms.py` に�
 
 ## 顔の絵文字を感情と場面で分類する
 
-`taxolib/emoji-moods.json` は、顔の絵文字を「合う感情」と「合う場面」の言葉で分類した語彙表です（`taxontoy-emoji-moods/1`）。😘 は感情が「愛情表現」、場面が「ファンサ」「投げキッス」です。同じ言葉が複数の顔にあってかまいません（「悲しい」は 🙁・😢・😭）。漢字の言葉には読み（ひらがな）を付けます。顔をどう描くかは描く側（PySaiyanWeBoo の丸顔など）の持ち物で、この表には入れません。
+`taxolib/emoji-moods.toon` は、顔の絵文字を「合う感情」と「合う場面」の言葉で分類した語彙表です（TOON、`taxontoy-emoji-moods/1`）。😘 は感情が「愛情表現」、場面が「ファンサ」「投げキッス」です。同じ言葉が複数の顔にあってかまいません（「悲しい」は 🙁・😢・😭）。漢字の言葉には読み（ひらがな）を付け、かなの言葉の読みは空にします。顔をどう描くかは描く側（PySaiyanWeBoo の丸顔など）の持ち物で、この表には入れません。
+
+```toon
+- emoji: 😘
+  feelings[1]{word,kana}:
+    愛情表現,あいじょうひょうげん
+  scenes[2]{word,kana}:
+    ファンサ,""
+    投げキッス,なげきっす
+```
+
+TaxOntOy は TOON の読み取りを持たないので、呼ぶ側のデコーダ（`toon_format.decode`）を渡します。
 
 ```python
+import toon_format
 from taxolib import emoji_moods
 
-emoji_moods.lookup("かなしい")     # 🙁・😢・😭（読みで一致）
-emoji_moods.lookup("悲しみ")       # 同じ3つ（送り仮名を除いた語幹で一致）
-emoji_moods.emoji_for("ファンサ")  # "😘"
+table = emoji_moods.table(toon_format.decode)   # 読んで検査した表
+emoji_moods.lookup("かなしい", table)             # 🙁・😢・😭（読みで一致）
+emoji_moods.lookup("悲しみ", table)               # 同じ3つ（送り仮名を除いた語幹で一致）
+emoji_moods.emoji_for("ファンサ", table)          # "😘"
 ```
 
 `lookup` は候補を一致のよい順に返します。一致は `exact`（同じ言葉）、`reading`（読みが同じ。カタカナはひらがなとして扱う）、`stem`（末尾のひらがなを除くと同じ）、`partial`（2文字以上で、どちらかがもう一方を含む）の4段階で、同じ段階の中は表の順です。1件は `{"emoji", "word", "kind", "match"}` で、`kind` は `feeling` か `scene` です。`emoji_for` は最初の1つを返し、どの顔にも結びつかない言葉は `ValueError` にします。`validate(document)` は表の誤り（絵文字の重複、読みがひらがなでない、言葉のない顔など）を一覧で返します。

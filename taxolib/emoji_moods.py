@@ -1,21 +1,25 @@
 """Emoji faces classified by the feelings and the scenes they suit.
 
-``emoji-moods.json`` is the vocabulary: each face lists feeling words (悲しい)
-and scene words (ファンサ), a word in kanji with its kana reading. A word may
-belong to several faces. This module validates that table and finds the faces
-of a word; how a face is drawn belongs to whoever draws it, not here.
+``emoji-moods.toon`` is the vocabulary, written in TOON: each face lists feeling
+words (悲しい) and scene words (ファンサ), a word in kanji with its kana reading
+(an empty reading for a word already in kana). A word may belong to several
+faces. This module validates that table and finds the faces of a word; how a
+face is drawn belongs to whoever draws it, not here.
+
+TOON is read by the caller's decoder (``toon_format.decode``): this module has
+no codec of its own, so ``table`` takes one, and ``validate``, ``lookup`` and
+``emoji_for`` work on the decoded document.
 """
 from __future__ import annotations
 
-import json
 import unicodedata
-from functools import cache
 from pathlib import Path
 
-__all__ = ["SCHEMA", "KINDS", "table", "validate", "lookup", "emoji_for"]
+__all__ = ["SCHEMA", "KINDS", "SOURCE", "table", "validate", "lookup", "emoji_for"]
 
 SCHEMA = "taxontoy-emoji-moods/1"
 KINDS = ("feelings", "scenes")
+SOURCE = Path(__file__).with_name("emoji-moods.toon")
 _MATCHES = ("exact", "reading", "stem", "partial")
 
 
@@ -58,12 +62,12 @@ def validate(document):
                 continue
             for index, entry in enumerate(face[kind]):
                 spot = f"{where}.{kind}[{index}]"
-                if not isinstance(entry, dict) or not {"word"} <= set(entry) <= {"word", "kana"} \
-                        or not all(isinstance(value, str) and value and value == value.strip() and " " not in value
-                                   for value in entry.values()):
-                    errors.append(f"{spot} has a word and an optional kana reading")
+                if not isinstance(entry, dict) or set(entry) != {"word", "kana"} \
+                        or not all(isinstance(value, str) and value == value.strip() and " " not in value for value in entry.values()) \
+                        or not entry["word"]:
+                    errors.append(f"{spot} has a word and its kana reading (empty for a word in kana)")
                     continue
-                if "kana" in entry and not all("ぁ" <= mark <= "ゖ" or mark == "ー" for mark in entry["kana"]):
+                if not all("ぁ" <= mark <= "ゖ" or mark == "ー" for mark in entry["kana"]):
                     errors.append(f"{spot}.kana is hiragana")
                 if _fold(entry["word"]) in words:
                     errors.append(f"{spot} repeats {entry['word']} on one face")
@@ -73,17 +77,16 @@ def validate(document):
     return errors
 
 
-@cache
-def table():
-    """The committed vocabulary, validated."""
-    document = json.loads(Path(__file__).with_name("emoji-moods.json").read_text(encoding="utf-8"))
+def table(decode):
+    """The committed vocabulary, decoded by the caller's TOON decoder and validated."""
+    document = decode(SOURCE.read_text(encoding="utf-8"))
     errors = validate(document)
     if errors:
-        raise ValueError("emoji-moods.json: " + "; ".join(errors))
+        raise ValueError(f"{SOURCE.name}: " + "; ".join(errors))
     return document
 
 
-def lookup(word, document=None):
+def lookup(word, document):
     """The faces a feeling or scene word suits, best match first, each face once.
 
     A match is ``exact`` (the same word), ``reading`` (the same kana reading:
@@ -94,7 +97,6 @@ def lookup(word, document=None):
     """
     if not isinstance(word, str) or not word.strip():
         raise ValueError("a word to look up is nonempty text")
-    document = table() if document is None else document
     asked, found = _fold(word), {}
     for order, face in enumerate(document["faces"]):
         if word.strip() == face["emoji"]:
@@ -102,7 +104,7 @@ def lookup(word, document=None):
             continue
         for kind in KINDS:
             for entry in face[kind]:
-                surface, kana = _fold(entry["word"]), entry.get("kana", "")
+                surface, kana = _fold(entry["word"]), entry["kana"]
                 rank = (0 if asked == surface else
                         1 if asked == (kana or surface) or kana and _fold(word) == kana else
                         2 if _stem(asked) and _stem(asked) == _stem(surface) else
@@ -114,7 +116,7 @@ def lookup(word, document=None):
     return [hit for _, _, hit in sorted(found.values(), key=lambda item: item[:2])]
 
 
-def emoji_for(word, document=None):
+def emoji_for(word, document):
     """The best face of a word; a word no face is tied to is refused."""
     hits = lookup(word, document)
     if not hits:
