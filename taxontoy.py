@@ -92,9 +92,9 @@ def _parse_json(text, where=""):
     """Ironmate's strict ``parse_json`` (a repeated key or a non-finite number is a ValueError, ``where`` in front)."""
     try:
         return _json_structure().parse_json(text)
-    except json.JSONDecodeError:
-        raise
     except ValueError as exc:
+        if isinstance(exc, json.JSONDecodeError):
+            raise
         raise ValueError(f"{where}{exc}") from None
 
 

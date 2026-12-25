@@ -2322,6 +2322,11 @@ class RepoRelationTests(unittest.TestCase):
             with self.assertRaises(ValueError) as dup:
                 taxontoy._prefix_rows(loaded)
             self.assertIn("heads.json: duplicate JSON key: hub/only", str(dup.exception))
+            # Only the reader's ValueError gets the file name; anything else passes through untouched.
+            from unittest import mock
+            with mock.patch.object(taxontoy, "_json_structure", side_effect=OSError("vendor copy missing")):
+                with self.assertRaises(OSError):
+                    taxontoy._loads("{}", "heads.json")
             loaded[0]["text"] = '{"heads":{"hub/odd":{"optional":[]}}}\n'
             with self.assertRaises(ValueError) as odd:
                 taxontoy._prefix_rows(loaded)
