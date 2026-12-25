@@ -89,16 +89,13 @@ def _sha256(path):
 
 
 def _parse_json(text, where=""):
-    """Strict JSON: a repeated key is a ValueError (``where`` goes in front of it)."""
-    def pairs(items):
-        obj = {}
-        for key, value in items:
-            if key in obj:
-                raise ValueError(f"{where}duplicate key: {key}")
-            obj[key] = value
-        return obj
-
-    return json.loads(text, object_pairs_hook=pairs)
+    """Ironmate's strict ``parse_json`` (a repeated key or a non-finite number is a ValueError, ``where`` in front)."""
+    try:
+        return _json_structure().parse_json(text)
+    except json.JSONDecodeError:
+        raise
+    except ValueError as exc:
+        raise ValueError(f"{where}{exc}") from None
 
 
 def _read_json(path):
