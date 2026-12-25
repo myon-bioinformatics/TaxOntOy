@@ -88,12 +88,13 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def _parse_json(text):
+def _parse_json(text, where=""):
+    """Strict JSON: a repeated key is a ValueError (``where`` goes in front of it)."""
     def pairs(items):
         obj = {}
         for key, value in items:
             if key in obj:
-                raise ValueError(f"duplicate key: {key}")
+                raise ValueError(f"{where}duplicate key: {key}")
             obj[key] = value
         return obj
 
@@ -1021,16 +1022,9 @@ def rank_unclassified(table, edges, profile):
 
 
 def _loads(text, where):
-    def pairs(items):
-        obj = {}
-        for key, value in items:
-            if key in obj:
-                raise ValueError(f"{where}: duplicate key: {key}")
-            obj[key] = value
-        return obj
-
+    """``_parse_json`` with ``where`` in front of its errors."""
     try:
-        return json.loads(text, object_pairs_hook=pairs)
+        return _parse_json(text, f"{where}: ")
     except json.JSONDecodeError:
         raise ValueError(f"{where}: invalid JSON") from None
 
