@@ -2274,9 +2274,9 @@ class RepoRelationTests(unittest.TestCase):
             # duplicate keys are rejected by the strict TOON reader
             (tmp / "dup.toon").write_text("schema: x\nschema: y\n", encoding="utf-8")
             self.assertIn("Duplicate key 'schema'", run(["graph", "--manifest", str(tmp / "dup.toon")]).stderr)
-            # graph JSON keeps its own strict loader: duplicate keys are rejected there too
+            # graph JSON goes through Ironmate's strict reader: duplicate keys are rejected there too
             (tmp / "dup-graph.json").write_text('{"edges":[],"edges":[]}\n', encoding="utf-8")
-            self.assertIn("duplicate key: edges", run(["properties", "--graph", str(tmp / "dup-graph.json")]).stderr)
+            self.assertIn("duplicate JSON key: edges", run(["properties", "--graph", str(tmp / "dup-graph.json")]).stderr)
 
             heads = {
                 "heads": {
@@ -2321,7 +2321,12 @@ class RepoRelationTests(unittest.TestCase):
             loaded[0]["text"] = (tmp / "heads.json").read_text(encoding="utf-8")
             with self.assertRaises(ValueError) as dup:
                 taxontoy._prefix_rows(loaded)
-            self.assertIn("duplicate key", str(dup.exception))
+            self.assertIn("heads.json: duplicate JSON key: hub/only", str(dup.exception))
+            # Only the reader's ValueError gets the file name; anything else passes through untouched.
+            from unittest import mock
+            with mock.patch.object(taxontoy, "_json_structure", side_effect=OSError("vendor copy missing")):
+                with self.assertRaises(OSError):
+                    taxontoy._loads("{}", "heads.json")
             loaded[0]["text"] = '{"heads":{"hub/odd":{"optional":[]}}}\n'
             with self.assertRaises(ValueError) as odd:
                 taxontoy._prefix_rows(loaded)
