@@ -716,8 +716,8 @@
   "errors": [],
   "inputs": [
     {
-      "path": "fixtures/repos/manifest.json",
-      "sha256": "ea28d952c01992d1572d170b8f50abef0590edf2d21853c48cf4053d5957d41b"
+      "path": "fixtures/repos/manifest.toon",
+      "sha256": "c1b33e3ed00bc55ceb231525778b71cb75ead9fb8c2d740d8ea638dd856c5e57"
     },
     {
       "path": "fixtures/repos/sources/aoi/aoi.py",
