@@ -50,9 +50,9 @@
 
 `subtree` と `vendor` は `disjoint_with` です。`source` が同じで `path` が一致する、または一方が他方のディレクトリ接頭辞であるとき、同じファイルとリポジトリの組を二通りに配っています。`taxontoy properties` は違反と、その辺を報告します。違反が無いときの終了コードは 0、あるときは 1、`--strict` のときは 2 です。
 
-リポジトリの関係は、既存の OTL グラフ JSON（`nodes` と `edges`、関係名は `kind` または `relation`）で表します。記録から辺を作る `taxontoy graph` は、マニフェストに書いたファイルだけを読みます。マニフェストを省くと `fixtures/repos/manifest.json` を使います。
+リポジトリの関係は、既存の OTL グラフ JSON（`nodes` と `edges`、関係名は `kind` または `relation`）で表します。記録から辺を作る `taxontoy graph` は、マニフェスト（📜 TOON 原本、Ironmate の `parse_toon` で読む）に書いたファイルだけを読みます。マニフェストを省くと `fixtures/repos/manifest.toon` を使います。
 
-実データは Aoi `320126983a992e30730350c5e9b0e4051c0d33d4`、TopOntoLogy `7c0823b4e9c7ec541d1a1f14c77ac85b72b83cb3`、OnTautoLogy `1909829db345870361ad5c6368bdf2adc199459c` です。この範囲の二重配布は 0 件です。出典は [fixtures/repos/manifest.json](fixtures/repos/manifest.json) に repo、commit、path で残しています。
+実データは Aoi `320126983a992e30730350c5e9b0e4051c0d33d4`、TopOntoLogy `7c0823b4e9c7ec541d1a1f14c77ac85b72b83cb3`、OnTautoLogy `1909829db345870361ad5c6368bdf2adc199459c` です。この範囲の二重配布は 0 件です。出典は [fixtures/repos/manifest.toon](fixtures/repos/manifest.toon) に repo、commit、path で残しています。
 
 ## 分野横断の概念階層と依存関係
 
@@ -131,7 +131,7 @@ python -S taxontoy.py candidates otl-relations.toon \
 python -S taxontoy.py rank-unclassified build/audit.json otl-relations.toon \
   --profile audit \
   --format json
-python -S taxontoy.py graph --manifest fixtures/repos/manifest.json --format json
+python -S taxontoy.py graph --manifest fixtures/repos/manifest.toon --format json
 python -S taxontoy.py properties otl-relations.toon \
   --graph fixtures/repos/graph.json \
   --format json

@@ -105,15 +105,22 @@ def _read_json(path):
     return _parse_json(raw.decode("utf-8")), {"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
-def parse_table(text):
-    """📜 A classification table, TOON (the bundled original) or JSON, read strictly by Ironmate's reader.
-
-    Ironmate's ``ironlib/json_structure.py`` and its TOON codec are vendored under ``vendor/`` (vendor.lock.json).
-    """
+def _json_structure():
+    """Ironmate's ``ironlib/json_structure.py`` and its TOON codec, vendored under ``vendor/`` (vendor.lock.json)."""
     from taxolib import load_cli_args
 
-    reader = load_cli_args().load_vendored("taxontoy_json_structure", Path(__file__).resolve().parent / "vendor/json_structure.py")
-    return reader.parse_json_or_toon(text)
+    return load_cli_args().load_vendored("taxontoy_json_structure", Path(__file__).resolve().parent / "vendor/json_structure.py")
+
+
+def parse_table(text):
+    """📜 A classification table, TOON (the bundled original) or JSON, read strictly by Ironmate's reader."""
+    return _json_structure().parse_json_or_toon(text)
+
+
+def _read_toon(path):
+    """📜 A TOON original (the repository manifest), read strictly by Ironmate's parse_toon, with its byte receipt."""
+    raw = Path(path).read_bytes()
+    return _json_structure().parse_toon(raw), {"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def _read_table(path):
@@ -1056,7 +1063,7 @@ def _provenance(row):
 
 
 def _manifest_rows(path):
-    data, receipt = _read_json(path)
+    data, receipt = _read_toon(path)
     if not isinstance(data, dict) or not isinstance(data.get("sources"), list) or not data["sources"]:
         raise ValueError("manifest must be an object with a non-empty sources array")
     root = Path(path).resolve().parent
@@ -1908,7 +1915,7 @@ def _manifest_path(args):
     text = _opt_path(getattr(args, "manifest", None))
     if text:
         return text
-    return _bundled("fixtures/repos/manifest.json")
+    return _bundled("fixtures/repos/manifest.toon")
 
 
 def _graph_choice(args):
@@ -2083,7 +2090,7 @@ def main(argv=None):
     _add_format(rank, "json")
 
     graph_cmd = commands.add_parser("graph", allow_abbrev=False, help="build an OTL graph of repository relations from explicit paths")
-    graph_cmd.add_argument("--manifest", type=Path,help="repository manifest (default: the bundled fixtures/repos/manifest.json)")
+    graph_cmd.add_argument("--manifest", type=Path,help="repository manifest (default: the bundled fixtures/repos/manifest.toon)")
     _add_format(graph_cmd, "json")
 
     props = commands.add_parser("properties", allow_abbrev=False, help="report declared property violations with the offending edges")

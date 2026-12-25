@@ -50,6 +50,13 @@ def write_json(directory, name, payload):
     return path
 
 
+def write_toon(directory, name, payload):
+    """📜 A TOON original, written by the vendored Ironmate codec that taxontoy reads it with."""
+    path = Path(directory) / name
+    path.write_text(taxontoy._json_structure().dump_toon(payload), encoding="utf-8")
+    return path
+
+
 def minimal_table():
     return {
         "schema": taxontoy.SCHEMA_V2,
@@ -2073,8 +2080,8 @@ def _source(repo, commit, path, role, file):
     return {"commit": commit, "file": file, "path": path, "repo": repo, "role": role}
 
 
-def _write_manifest(directory, sources, name="manifest.json"):
-    return write_json(directory, name, {"sources": sources})
+def _write_manifest(directory, sources, name="manifest.toon"):
+    return write_toon(directory, name, {"sources": sources})
 
 
 class RepoRelationTests(unittest.TestCase):
@@ -2157,7 +2164,7 @@ class RepoRelationTests(unittest.TestCase):
             for edge in edges
         ))
         self.assertNotIn("5c138352", graph_path.read_text(encoding="utf-8"))
-        rebuilt = run(["graph", "--manifest", "fixtures/repos/manifest.json", "--format", "json"])
+        rebuilt = run(["graph", "--manifest", "fixtures/repos/manifest.toon", "--format", "json"])
         self.assertEqual(rebuilt.returncode, 0, rebuilt.stderr)
         self.assertEqual(json.loads(rebuilt.stdout)["edges"], edges)
         checked = run([
@@ -2176,7 +2183,7 @@ class RepoRelationTests(unittest.TestCase):
         self.assertEqual(live["version"], taxontoy.__version__)
         self.assertEqual(live_sha, graph_sha)
         self.assertEqual(live_sha, recorded)
-        graph_text = run(["graph", "--manifest", "fixtures/repos/manifest.json", "--format", "text"])
+        graph_text = run(["graph", "--manifest", "fixtures/repos/manifest.toon", "--format", "text"])
         self.assertEqual(graph_text.returncode, 0, graph_text.stderr)
         self.assertTrue(json.loads(rebuilt.stdout)["ok"])
         self.assertIn(f"nodes {len(graph['nodes'])}", graph_text.stdout)
@@ -2257,19 +2264,19 @@ class RepoRelationTests(unittest.TestCase):
                 ({"sources": [_source("hub", _SHA_A, "heads.json", "heads", "missing.json")]}, "file is missing"),
             ]
             for payload, message in samples:
-                path = write_json(tmp, "manifest.json", payload)
+                path = write_toon(tmp, "manifest.toon", payload)
                 result = run(["graph", "--manifest", str(path)])
                 self.assertEqual(result.returncode, 1, payload)
                 self.assertIn(message, result.stderr)
-            write_json(tmp, "bad.json", [])
-            array = run(["graph", "--manifest", str(tmp / "bad.json")])
+            write_toon(tmp, "bad.toon", [])
+            array = run(["graph", "--manifest", str(tmp / "bad.toon")])
             self.assertIn("non-empty sources", array.stderr)
-            (tmp / "dup.json").write_text('{"sources":[{"commit":"a"}]}', encoding="utf-8")
-            # duplicate keys are rejected by the loader
-            (tmp / "dup.json").write_text(
-                '{"schema":"x","schema":"y"}\n', encoding="utf-8",
-            )
-            self.assertIn("duplicate key", run(["graph", "--manifest", str(tmp / "dup.json")]).stderr)
+            # duplicate keys are rejected by the strict TOON reader
+            (tmp / "dup.toon").write_text("schema: x\nschema: y\n", encoding="utf-8")
+            self.assertIn("Duplicate key 'schema'", run(["graph", "--manifest", str(tmp / "dup.toon")]).stderr)
+            # graph JSON keeps its own strict loader: duplicate keys are rejected there too
+            (tmp / "dup-graph.json").write_text('{"edges":[],"edges":[]}\n', encoding="utf-8")
+            self.assertIn("duplicate key: edges", run(["properties", "--graph", str(tmp / "dup-graph.json")]).stderr)
 
             heads = {
                 "heads": {
@@ -2525,7 +2532,7 @@ class RepoRelationTests(unittest.TestCase):
             env = os.environ.copy()
             env["TAXONTOY_MANIFEST"] = "/no/such/manifest.json"
             bundled = run(["graph", "--format", "json"], env=env)
-            explicit = run(["graph", "--manifest", "fixtures/repos/manifest.json", "--format", "json"], env=env)
+            explicit = run(["graph", "--manifest", "fixtures/repos/manifest.toon", "--format", "json"], env=env)
             self.assertEqual(bundled.returncode, 0, bundled.stderr)
             self.assertEqual(bundled.stdout, explicit.stdout)
             blank = run(["graph", "--manifest", "   ", "--format", "json"], env=env)
@@ -3006,8 +3013,8 @@ class RepoMutationTests(unittest.TestCase):
                 '"relations": [left_name, right_name],',
             ),
             (
-                'return _bundled("fixtures/repos/manifest.json")',
-                'return _bundled("fixtures/repos/missing-manifest.json")',
+                'return _bundled("fixtures/repos/manifest.toon")',
+                'return _bundled("fixtures/repos/missing-manifest.toon")',
             ),
             (
                 "if violations and args.strict:\n                return 2",
@@ -3086,7 +3093,7 @@ class RepoMutationTests(unittest.TestCase):
                 '        and _repo_key(left.get("target")) != _repo_key(right.get("target"))',
             ),
         ]
-        manifest = ROOT / "fixtures" / "repos" / "manifest.json"
+        manifest = ROOT / "fixtures" / "repos" / "manifest.toon"
         table = ROOT / "otl-relations.toon"
         graph = ROOT / "fixtures" / "repos" / "graph.json"
         golden = _repo_snapshot(taxontoy, manifest, table, graph)
@@ -3164,23 +3171,23 @@ def _repo_snapshot(module, manifest, table, graph):
         mdir = base / "man"
         mdir.mkdir()
         (mdir / "sym_dir").symlink_to(outside, target_is_directory=True)
-        (mdir / "manifest.json").write_text(json.dumps({"sources": [{
+        (mdir / "manifest.toon").write_text(module._json_structure().dump_toon({"sources": [{
             "commit": "a" * 40, "file": "sym_dir/heads.json", "path": "child-heads.json",
             "repo": "ext/hub", "role": "heads",
         }]}), encoding="utf-8")
         try:
-            module._graph_from_manifest(str(mdir / "manifest.json"))
+            module._graph_from_manifest(str(mdir / "manifest.toon"))
         except ValueError as exc:
             escape = "stay" if "stay under" in str(exc) else str(exc)
         (mdir / "real.json").write_text("{}\n", encoding="utf-8")
         (mdir / "link.json").symlink_to("real.json")
-        (mdir / "manifest.json").write_text(json.dumps({"sources": [{
+        (mdir / "manifest.toon").write_text(module._json_structure().dump_toon({"sources": [{
             "commit": "a" * 40, "file": "link.json", "path": "child-heads.json",
             "repo": "ext/hub", "role": "heads",
         }]}), encoding="utf-8")
         inside = "read"
         try:
-            module._manifest_rows(str(mdir / "manifest.json"))
+            module._manifest_rows(str(mdir / "manifest.toon"))
         except ValueError as exc:
             inside = "stay" if "stay under" in str(exc) else str(exc)
     ordered_hits, _skipped = module.property_violations(
@@ -3789,7 +3796,7 @@ class RelationV3Tests(unittest.TestCase):
             lone_path = write_json(tmp, "lone.json", lone)
             listed = run([
                 "reconcile", str(ROOT / "otl-relations.toon"),
-                "--manifest", str(ROOT / "fixtures" / "repos" / "manifest.json"),
+                "--manifest", str(ROOT / "fixtures" / "repos" / "manifest.toon"),
                 "--pin-audit", str(lone_path),
                 "--repo", "myon-bioinformatics/OnTautoLogy",
                 "--format", "text",
@@ -3833,7 +3840,7 @@ class RelationV3Tests(unittest.TestCase):
                 ])
                 self.assertEqual(result.returncode, 1, payload)
                 self.assertIn(message, result.stderr)
-            manifest = write_json(tmp, "manifest.json", {"sources": []})
+            manifest = write_toon(tmp, "manifest.toon", {"sources": []})
             audit_path = write_json(tmp, "ok.json", {"schema": "gh-identity-pin-audit/1", "results": []})
             via_manifest = run([
                 "reconcile", str(table_path), "--manifest", str(manifest),

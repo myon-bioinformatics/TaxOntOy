@@ -14,7 +14,7 @@
   "inputs": [
     {
       "path": "fixtures/repos/graph.json",
-      "sha256": "631f8d8d920d1d38f3433792364e1cba6d67691d5185e6df1a135c668d0265cf"
+      "sha256": "d25662a9b9e1cf6a7151037f20262d6e84c9a12ce89914e531dabc5c22006861"
     },
     {
       "path": "otl-relations.toon",
