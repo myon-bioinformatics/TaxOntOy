@@ -224,6 +224,25 @@ emoji_moods.emoji_for("ファンサ", table)          # "😘"
 
 `lookup` は候補を一致のよい順に返します。一致は `exact`（同じ言葉）、`reading`（読みが同じ。カタカナはひらがなとして扱う）、`stem`（末尾のひらがなを除くと同じ）、`partial`（2文字以上で、どちらかがもう一方を含む）の4段階で、同じ段階の中は表の順です。1件は `{"emoji", "word", "kind", "match"}` で、`kind` は `feeling` か `scene` です。`emoji_for` は最初の1つを返し、どの顔にも結びつかない言葉は `ValueError` にします。`validate(document)` は表の誤り（絵文字の重複、読みがひらがなでない、言葉のない顔など）を一覧で返します。
 
+
+## ∑ 数式の記号の表記表
+
+`taxolib/math-notation.toon` は、数式を読む・書く全リポジトリが共有する対応表です（TOON、`taxontoy-math-notation/1`）。
+
+- `symbols`: バックスラッシュの後に書く名前と、その文字・種類（`alpha`→α、`le`→≤、`sin`→sin、`dot`→上の点）。種類は letter・operator・relation・arrow・set・big・function・accent・layout。
+- `scripts`: ふつうの文字と上付き・下付き（`3`・`³`・`₃`）。
+
+```python
+import toon_format
+from taxolib import math_notation
+
+table = math_notation.table(toon_format.decode)     # 読んで検査した表
+math_notation.symbols(table, "letter")["theta"]     # "θ"
+math_notation.scripts(table, "raised")["3"]          # "³"
+```
+
+ここが持つのは対応だけです。式の解析と描画（MathML・文字）は Ironmate の `ironlib/mathml.py` が、この表を固定 SHA の写しで読んで行います。記号を足すときはこの表に1行足します。
+
 ## 階層的・意味的類似度（共通祖先）
 
 `taxolib.semantic_similarity.semantic_similarity` は ONTO の
