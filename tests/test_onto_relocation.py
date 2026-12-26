@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_taxontoy import ROOT, fixture_graphs, minimal_table, require_onto
+from test_taxontoy import ROOT, fixture_graphs, minimal_table
 
 from taxolib import load_cli_args
 
@@ -16,29 +16,22 @@ xprobe = cli_args.load_vendored("taxontoy_xprobe", ROOT / "tests/xprobe.py")
 
 
 class OntoRelocationTests(unittest.TestCase):
-    def test_cli_rejects_old_layout_dependency(self):
-        onto = Path(require_onto())
+    def test_cli_runs_on_its_shipped_copies_and_ignores_a_checkout_beside_it(self):
         with tempfile.TemporaryDirectory() as directory:
             stage = Path(directory)
-            for name in ("taxontoy.py", "taxolib/__init__.py", "taxolib/onto_path.py",
-                         "taxolib/checkout-roots.json"):
+            shutil.copyfile(ROOT / "taxontoy.py", stage / "taxontoy.py")
+            # 📦 taxolib/ carries ONTO's graph procedures (pinned in vendor.lock.json); the table reader and cli_args ship under vendor/.
+            for name in ("taxolib", "vendor"):
+                shutil.copytree(ROOT / name, stage / name, ignore=shutil.ignore_patterns("__pycache__"))
+            # A checkout of the former layout beside the program. Nothing may read it: every file would fail on import.
+            decoy = ["ONTO/onto.py", "ONTO/ontolib/__init__.py", "ONTO/ontolib/knowledgegraph.py",
+                     "ONTO/ontolib/graph_algorithms.py", "ONTO/ontolib/ontology.py"]
+            for name in decoy:
                 dest = stage / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(ROOT / name, dest)
-            # 📜 The table reader (Ironmate's json_structure and its TOON codec) and cli_args ship under vendor/.
-            shutil.copytree(ROOT / "vendor", stage / "vendor", ignore=shutil.ignore_patterns("__pycache__"))
-            for name in ("__init__.py", "knowledgegraph.py", "graph_algorithms.py", "ontology.py"):
-                dest = stage / "ONTO/ontolib" / name
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(onto / "ontolib" / name, dest)
-            shutil.copyfile(onto / "onto.py", stage / "ONTO/onto.py")
-            legacy = ["ONTO/" + name for name in ("knowledgegraph.py", "ontology.py", "typed_graph.py")]
-            # Legacy files exist only in the test baseline. Never ship them.
-            for name in legacy:
-                original = stage / "ONTO/onto.py" if name.endswith("/typed_graph.py") else stage / "ONTO/ontolib" / Path(name).name
-                shutil.copyfile(original, stage / name)
+                dest.write_text("raise RuntimeError('a checkout beside the program was read')\n", encoding="utf-8")
             (stage / "table.json").write_text(json.dumps(minimal_table()), encoding="utf-8")
-            args = ["coverage", "table.json", "--onto-root", "ONTO", "--json"]
+            args = ["coverage", "table.json", "--json"]
             for wave, graph in fixture_graphs().items():
                 name = wave + ".json"
                 (stage / name).write_text(json.dumps(graph), encoding="utf-8")
@@ -56,7 +49,7 @@ class OntoRelocationTests(unittest.TestCase):
                     "TMP": str(workspace), "TEMP": str(workspace), "TMPDIR": str(workspace),
                 }, inherit=False)
                 results = []
-                for command in (args, ["structure", "structure.json", "--onto-root", "ONTO"]):
+                for command in (args, ["structure", "structure.json"]):
                     result = cli_args.run_command_bytes(cli_args.Command([
                         sys.executable, "-E", "-s", "-S", "-B", "-X", "utf8",
                         str(placements["taxontoy.py"]), *command]), cwd=workspace, env=env,
@@ -70,20 +63,21 @@ class OntoRelocationTests(unittest.TestCase):
             # baseline; each candidate still gets its own workspace and calls.
             launcher = stage / "taxontoy.py"
             source = launcher.read_bytes()
-            rename = {"taxontoy.py": {"_load_onto_module": "_probe_onto_module"}}
+            rename = {"taxontoy.py": {"_graph_algorithms": "_probe_graph_algorithms"}}
             moved = dict(layout, **{"taxontoy.py": "probe_taxontoy.py"})
             reports = xprobe.relocation_probe_batch(stage, [
-                {"files": layout, "delete_files": legacy},
+                {"files": layout, "delete_files": decoy},
                 {"files": layout, "python_renames": rename},
                 {"files": moved, "python_renames": rename},
             ], observe=observe)
             self.assertEqual([report["baseline_reused"] for report in reports],
                              [False, True, True])
+            # The checkout beside the program can disappear: the report is byte-identical.
             result = reports[0]
             self.assertEqual(result["status"], "pass", result)
             self.assertEqual(result["baseline_sha256"], result["candidate_sha256"])
             self.assertTrue(result["candidate_attempted"])
-            self.assertEqual(result["mutation_plan"]["files_removed"], 3)
+            self.assertEqual(result["mutation_plan"]["files_removed"], len(decoy))
 
             # The public CLI and its JSON are unchanged by an internal name
             # mutation, even when the launcher itself changes file name.
@@ -100,8 +94,8 @@ class OntoRelocationTests(unittest.TestCase):
             # Inject a realistic dynamic lookup at one actual CLI call site.
             # The baseline still works; the name mutation leaves the string
             # intact, and the structure command must then fail.
-            call = b'_load_onto_module(root, "ontology", ("violations",))'
-            dynamic = b'globals()["_load_onto_module"](root, "ontology", ("violations",))'
+            call = b"_graph_algorithms().topological_order(hierarchy)"
+            dynamic = b'globals()["_graph_algorithms"]().topological_order(hierarchy)'
             self.assertEqual(source.count(call), 1)
             try:
                 launcher.write_bytes(source.replace(call, dynamic))
@@ -125,7 +119,7 @@ class OntoRelocationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "rename candidate does not compile"):
                 xprobe.relocation_probe(
                     stage, layout, observe=unexpected,
-                    python_renames={"taxontoy.py": {"_load_onto_module": "__debug__"}})
+                    python_renames={"taxontoy.py": {"_graph_algorithms": "__debug__"}})
             self.assertEqual(calls, [])
             self.assertEqual(launcher.read_bytes(), source)
             invalid = source + b"\nreturn 1\n"
@@ -139,27 +133,19 @@ class OntoRelocationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "deletion source does not compile"):
                     xprobe.relocation_probe(
                         stage, layout, observe=unexpected,
-                        python_deletions={"taxontoy.py": ["_load_onto_module"]})
+                        python_deletions={"taxontoy.py": ["_graph_algorithms"]})
                 self.assertEqual(calls, [])
                 self.assertEqual(launcher.read_bytes(), invalid)
             finally:
                 launcher.write_bytes(source)
 
-            # The old layout by itself must not be accepted.
-            result = xprobe.relocation_probe(stage, layout, observe=observe,
-                                      delete_files=["ONTO/ontolib/knowledgegraph.py"])
-            self.assertEqual(result["status"], "deletion_failed", result)
-            result = xprobe.relocation_probe(stage, layout, observe=observe,
-                                      delete_files=["ONTO/ontolib/graph_algorithms.py"])
-            self.assertEqual(result["status"], "deletion_failed", result)
-            # Reintroduce the former marker and import in the temporary resolver only.
-            resolver = stage / "taxolib/onto_path.py"
-            original = resolver.read_text(encoding="utf-8")
-            mutant = original.replace('ONTO_MARKER = "ontolib/knowledgegraph.py"',
-                                      'ONTO_MARKER = "knowledgegraph.py"').replace(
-                'ONTO_MODULES = ("ontolib.knowledgegraph",)', 'ONTO_MODULES = ("knowledgegraph",)')
-            self.assertNotEqual(original, mutant)
-            resolver.write_text(mutant, encoding="utf-8")
-            report = xprobe.relocation_probe(stage, layout, observe=observe, delete_files=legacy)
-            self.assertEqual(report["status"], "deletion_failed", report)
-            self.assertTrue(report["candidate_attempted"])
+            # 📦 The shipped copies are what runs: without either one the CLI fails, checkout beside it or not.
+            for shipped in ("taxolib/graph_algorithms.py", "taxolib/ontology.py"):
+                with self.subTest(shipped=shipped):
+                    report = xprobe.relocation_probe(stage, layout, observe=observe, delete_files=[shipped])
+                    self.assertEqual(report["status"], "deletion_failed", report)
+                    self.assertTrue(report["candidate_attempted"])
+
+
+if __name__ == "__main__":
+    unittest.main()

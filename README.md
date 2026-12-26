@@ -97,7 +97,7 @@ Taxonomy は CI のクリティカルパスに限定しません。検査、科�
 
 `taxontoy reconcile` は、`repos` の `workflow-pin` 辺と、gh_identity の `pin-audit` が書いた `gh-identity-pin-audit/1` の JSON を集合として比べます。TOO は GitHub も gh_identity も呼びません。監査ファイルは `--pin-audit` です。`--repo` はその監査が対象にした workflow のあるリポジトリです。ピンは source、workflow の path、固定先、SHA で一意です。SHA とリポジトリ名は小文字に揃えます。同じ source、path、固定先で SHA だけが違う組は `different_sha` です。片方にしか無いピンは `only_taxontoy` と `only_pin_audit` です。SHA まで同じ組は `same` です。名前を伏せた `unavailable` は件数だけを `skipped` に入れ、リポジトリ名は出しません。差が無いときは 0、あるときは 1、`--strict` のときは 2 です。
 
-辺の関係名は `kind` があればそれ、無ければ `relation` です。表を省くと、このプログラムの隣にある `otl-relations.toon` を使います。`properties` と `reconcile` でグラフもマニフェストも省くと `fixtures/repos/graph.json` を使います。循環検出とトポロジカル順は ONTO の `ontolib/graph_algorithms.py` を、`coverage` と下記の `structure` で使います。ONTO の場所は `--onto-root`、環境変数 `ONTO_ROOT`、隣の `../ONTO`、そこから上へ辿った checkout の順です。マーカー `ontolib/knowledgegraph.py` があるディレクトリだけを checkout とみなします。見つからないときは、設定する環境変数の名前を含む日本語のエラーで止まります。`--onto-root` に空白だけを渡すと、そこでは止め、`ONTO_ROOT` には落ちません。`ONTO_ROOT` が空白だけなら未設定として推定に進みます。`validate` や `--help` など ONTO を使わないコマンドは、checkout が無くても動きます。
+辺の関係名は `kind` があればそれ、無ければ `relation` です。表を省くと、このプログラムの隣にある `otl-relations.toon` を使います。`properties` と `reconcile` でグラフもマニフェストも省くと `fixtures/repos/graph.json` を使います。循環検出とトポロジカル順は ONTO の `ontolib/graph_algorithms.py`（写しは `taxolib/graph_algorithms.py`）を、`coverage` と下記の `structure` で使います。この 2 つは `taxolib/` に置いた ONTO の固定の写し（`vendor.lock.json`）で動くので、ONTO の checkout も環境変数も要りません。
 
 `coverage` の分類済み関係は `relations` に出ます。JSON の欄は `class`、`direction`、`edges`、`acyclic`、`symmetric`、`cycle_samples` です。text では `relation 名前 class クラス direction 向き edges 辺数 acyclic yes|no symmetric yes|no cycle_samples 件数` の 1 行です。`class` はその関係の分類、`direction` は表に書いた向き、`edges` は辺の本数、`symmetric` は辺が互いに逆向きにも揃っているかです。閉路の報告に載るのは、`acyclic`（非循環かどうか）と `cycle_samples`（サンプル閉路の件数）だけです。ノード ID は出しません。`structure` の出力は JSON だけで、包含のノード列とエラーの端点を含みます。欄は後述します。
 
@@ -113,7 +113,7 @@ Taxonomy は CI のクリティカルパスに限定しません。検査、科�
 
 別名の候補は、大文字小文字、区切り（`dependsOn` と `depends_on`）、端点がちょうど逆向きの組です。候補は順位の横に出すだけで、辺は足しません。分類済みの名前も候補に出ます。別の弾で分類済みの名前は `elsewhere` にその弾を書きます。
 
-長いオプション名は省略せず指定します。ONTO の場所は `--onto-root` または `ONTO_ROOT` で明示できます。
+長いオプション名は省略せず指定します。ONTO のグラフ処理は `taxolib/` に置いた固定の写し（`vendor.lock.json`）を使うので、ONTO の場所の指定は要りません（`--onto-root` と `ONTO_ROOT` は廃止）。
 
 ```sh
 python -S taxontoy.py validate otl-relations.toon
@@ -121,7 +121,6 @@ python -S taxontoy.py coverage otl-relations.toon \
   --graph audit=build/audit.json \
   --graph concepts=build/concepts.json \
   --graph cases=build/cases.json \
-  --onto-root ../ONTO \
   --format json
 python -S taxontoy.py candidates otl-relations.toon \
   --graph audit=build/audit.json \
@@ -135,10 +134,10 @@ python -S taxontoy.py graph --manifest fixtures/repos/manifest.toon --format jso
 python -S taxontoy.py properties otl-relations.toon \
   --graph fixtures/repos/graph.json \
   --format json
-ONTO_ROOT=../ONTO uv run --no-project python -S -m unittest discover -s tests -v
+uv run --no-project python -S -m unittest discover -s tests -v
 ```
 
-今は表とマニフェストとリポジトリグラフを省けます。ONTO は `coverage` が推定します。
+今は表とマニフェストとリポジトリグラフを省けます。
 
 ```sh
 python -S taxontoy.py validate
@@ -169,7 +168,7 @@ uv run --no-project python -S -m unittest discover -s tests -v
 
 ## 固定したグラフとの差分
 
-`coverage.json`、`candidates.json`、`ranking-audit.json`、`ranking-concepts.json`、`ranking-cases.json` は、`pyproject.toml` の `[tool.taxontoy.reports]` に固定した ONTO と OnTautoLogy のコミットから再生成する報告です。通常 CI と follow-main は同じ宣言を読み、取得した checkout の SHA と作業ツリーを確認します。報告入力の固定 SHA は自動追従の対象ではありません。`fixtures/repos/graph.json` と `repos-properties.json` は、上の実データから作ったリポジトリ関係のグラフと、性質の検査です。CI は同じ手順で作り直し、差分があれば失敗します。推移の成立と、宣言した非循環をグラフ上で証明することはここではありません。閉路の列挙は ONTO、サンプルのノード列は TopOntoLogy に残します。
+`coverage.json`、`candidates.json`、`ranking-audit.json`、`ranking-concepts.json`、`ranking-cases.json` は、`pyproject.toml` の `[tool.taxontoy.reports]` に固定した OnTautoLogy のコミットと、`taxolib/` にある ONTO の写し（`coverage.json` がその sha256 を記録）から再生成する報告です。通常 CI と follow-main は同じ宣言を読み、取得した checkout の SHA と作業ツリーを確認します。報告入力の固定 SHA は自動追従の対象ではありません。`fixtures/repos/graph.json` と `repos-properties.json` は、上の実データから作ったリポジトリ関係のグラフと、性質の検査です。CI は同じ手順で作り直し、差分があれば失敗します。推移の成立と、宣言した非循環をグラフ上で証明することはここではありません。閉路の列挙は ONTO、サンプルのノード列は TopOntoLogy に残します。
 
 Python 3.12 以降です（✅ 3.12 は SHA 照合で確認済み ／ 🧪 実装とテストは最新の 3.x ／ ⭐ 推奨: 最新の 3.x）。依存パッケージはありません。`since` は ASCII の `YYYY-MM-DD` だけです。テストは次です。テスト自身が行の実行を数えるため、プロセス内にトレーサを置きます。別のカバレッジ計測を同じプロセスに重ねると、プロセス内の行が数え漏れます。通常 CI は native JUnit を生成する全テストを一度だけ実行し、環境変数を除いた `python -S` の実 CLI で推論・出力の一致を確認します。定期 follow-main と手動の unittest は維持します。
 
@@ -180,22 +179,22 @@ uv run --no-project python -S -m unittest discover -s tests -v
 ## SSIS の分子構造を分類する
 
 ```sh
-python -S taxontoy.py structure model.json --onto-root ../ONTO
+python -S taxontoy.py structure model.json
 ```
 
 SSIS の `structure --output graph` で作った JSON を読み、モデル → 残基 → 原子の包含関係を ONTO の語彙検査とトポロジカル順序で検証します。原子間の接触候補は対称な組として数え、逆向きの重複・自己接触を検出します。接触で三角形ができても包含の循環には数えません。
 
 残基名から標準核酸塩基、標準アミノ酸、その他の成分の件数を返します。「その他」には修飾残基・水・イオンなどが含まれます。出力は JSON だけです。`--format` はありません。`ok` は検証が通ったとき真です。`errors` は失敗の配列で、各要素は `kind` を持ちます。親の数が合わないときは `node`、不正な接触は `pair` が付きます。語彙の違反には `detail` と、ノードまたは辺の位置が付きます。`hierarchy` は包含辺のトポロジカル順です。閉路が無ければ `order` にノード ID が入り、`cycle` は `null` です。包含の循環があれば `cycle` にノード列（先頭を末尾にも繰り返す）が入り、`order` は空です。`containment_edges` は包含辺の本数、`distinct_contact_pairs` は接触の組の数です。`residue_classes` は `canonical-nucleotide`、`canonical-amino-acid`、`other-component` の件数です。入力グラフに `source_sha256` があれば、それをそのまま出します。検証に失敗したときの終了コードは 1 です。
 
-### Checkout 探索の責務
+### ONTO の写し
 
-TaxOntOy が利用する機能は、ONTO の `ontolib/graph_algorithms.py` にある循環検査・トポロジカル順序と、`ontolib/ontology.py` の語彙検査です。ONTO の CLI 入口は `onto.py` です。
+TaxOntOy が利用する機能は、ONTO の `ontolib/graph_algorithms.py` にある循環検査・トポロジカル順序・共通祖先と、`ontolib/ontology.py` の語彙検査です。この 2 ファイルを `taxolib/graph_algorithms.py`・`taxolib/ontology.py` として持ち、出典のコミットと同一性を `vendor.lock.json` に記録しています（follow-main で ONTO の main に追従）。
 
-`taxolib/onto_path.py` は利用する ONTO checkout を選ぶ内部処理です。`taxolib/checkout-roots.json` で探索先を指定し、取り込んだ既存コードの出典と同一性を `vendor.lock.json` に記録しています。グラフ操作の提供入口にはしません。
+隣の checkout を探す仕組み（`taxolib/onto_path.py`、`checkout-roots.json`）は廃止しました。写しだけで動くので、固定 SHA で入れた `taxontoy` も単体で `coverage` と `structure` を実行できます。テストが使う ONTO の `Graph`（`onto.py`）は `tests/onto.py` に同じコミットの写しを置いています。
 
 ## 分岐計測の提供元
 
-`tests/branch_trace.py` は xprobe の `scripts/branch_trace.py` を `vendor.lock.json` に記録した正規部品です。TaxOntOy の網羅検査は自分が所有する `taxontoy.py` と `conftest.py` を対象にします。正規 resolver の内部・分岐・各利用プロファイルは ONTO の `tests/test_onto_path.py` が検査します。利用側では固定 vendor の同一性、ローカル設定、実 CLI・移設検査を維持し、同じ内部検査を繰り返しません。
+`tests/branch_trace.py` は xprobe の `scripts/branch_trace.py` を `vendor.lock.json` に記録した正規部品です。TaxOntOy の網羅検査は自分が所有する `taxontoy.py` と `conftest.py` を対象にします。利用側では固定 vendor の同一性、ローカル設定、実 CLI・移設検査を維持し、同じ内部検査を繰り返しません。
 
 ## 顔の絵文字を感情と場面で分類する
 
@@ -248,8 +247,8 @@ math_notation.scripts(table, "raised")["3"]          # "³"
 `taxolib.semantic_similarity.semantic_similarity` は ONTO の
 `ontolib.graph_algorithms.common_ancestors`（[ONTO #84](https://github.com/myon-bioinformatics/ONTO/pull/84)、
 統合 `e49ae21dba5fcdf1cdb4e2c9025c70f3d9ca7b19`）を利用します。
-導入済みの ONTO パッケージまたは既存 checkout 解決経由で利用し、
-新しい必須依存やグラフ操作のコピーを持ちません。
+共通祖先の処理は `taxolib/graph_algorithms.py`（ONTO の固定の写し）を使います。引数の `graph` は ONTO の `Graph` なので、
+呼び出し側は ONTO の `onto` モジュールを持っている前提です（独自のグラフ実装は持ちません）。
 
 ```python
 from onto import Graph

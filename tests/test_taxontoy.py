@@ -1,4 +1,4 @@
-"""CLI tests for taxontoy. ONTO is ONTO_ROOT or a sibling checkout."""
+"""CLI tests for taxontoy. ONTO's graph procedures are the pinned copy under taxolib/ (vendor.lock.json)."""
 import atexit
 import hashlib
 import json
@@ -22,15 +22,9 @@ import branchcov
 
 from branch_trace import blocks, executable_lines, identity, read_trace, static_arcs
 
-from taxolib import onto_path
 import taxontoy
 
-
-def require_onto():
-    try:
-        return str(onto_path.resolve_root("ONTO", anchor=ROOT))
-    except onto_path.RootError as error:
-        raise AssertionError(str(error))
+ONTO_COPY = "taxolib/graph_algorithms.py"
 
 
 def run(args, *, cwd=None, env=None, input_text=None):
@@ -124,9 +118,7 @@ class TaxonomyRelationSeparationTests(unittest.TestCase):
         self.assertEqual(hierarchy, {"narrower"})
         self.assertEqual(dependency, {"dependsOn"})
 
-        root = require_onto()
-        graph_algorithms = taxontoy._load_graph_algorithms(root)
-        taxontoy.onto_path.verify_origin(root, ("onto",), taxontoy.onto_path.ONTO_ENV)
+        graph_algorithms = taxontoy._graph_algorithms()
         from onto import Graph
         graph = Graph()
         for node in ("verification", "static", "distribution", "source_identity", "build"):
@@ -307,12 +299,9 @@ class CheckedInTableTests(unittest.TestCase):
 
 
 class CoverageTests(unittest.TestCase):
-    def setUp(self):
-        self.onto = require_onto()
-
     def _cover(self, table, graphs, *extra):
         directory = Path(table).parent
-        args = ["coverage", str(table), "--onto-root", self.onto, "--format", "json", *extra]
+        args = ["coverage", str(table), "--format", "json", *extra]
         for wave, payload in graphs.items():
             path = write_json(directory, f"{wave}.json", payload)
             args.extend(["--graph", f"{wave}={path}"])
@@ -347,7 +336,7 @@ class CoverageTests(unittest.TestCase):
             candidates,
         )
         self.assertTrue(all(item["folded"] is False for item in candidates))
-        self.assertEqual(payload["onto"]["sha256"], hashlib.sha256((Path(self.onto) / "ontolib/graph_algorithms.py").read_bytes()).hexdigest())
+        self.assertEqual(payload["onto"]["sha256"], hashlib.sha256((ROOT / ONTO_COPY).read_bytes()).hexdigest())
         again = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         self.assertEqual(result.stdout, again)
 
@@ -387,7 +376,7 @@ class CoverageTests(unittest.TestCase):
             tmp = Path(tmp)
             table = write_json(tmp, "table.json", minimal_table())
             graphs = fixture_graphs()
-            args = ["coverage", str(table), "--onto-root", self.onto, "--json"]
+            args = ["coverage", str(table), "--json"]
             for wave, payload in graphs.items():
                 path = write_json(tmp, f"{wave}.json", payload)
                 args.extend(["--graph", f"{wave}={path}"])
@@ -459,14 +448,7 @@ class CommittedReportTests(unittest.TestCase):
             {"detection": "inverse-pair", "folded": False, "relations": ["blocks", "dependsOn"]},
             {"detection": "inverse-pair", "folded": False, "relations": ["has_status", "observes"]},
         ])
-        self.assertEqual(payload["onto"]["path"], "ONTO/ontolib/graph_algorithms.py")
-        try:
-            onto = onto_path.resolve_root("ONTO", anchor=ROOT)
-        except onto_path.RootError:
-            onto = None
-        if onto is not None:
-            digest = hashlib.sha256((onto / "ontolib/graph_algorithms.py").read_bytes()).hexdigest()
-            self.assertEqual(payload["onto"]["sha256"], digest)
+        self.assertEqual(payload["onto"], {"path": ONTO_COPY, "sha256": hashlib.sha256((ROOT / ONTO_COPY).read_bytes()).hexdigest()})
 
     def test_committed_candidates_match_declared_properties(self):
         path = ROOT / "candidates.json"
@@ -646,9 +628,6 @@ class ValidateErrorTests(unittest.TestCase):
 
 
 class CoveragePathTests(unittest.TestCase):
-    def setUp(self):
-        self.onto = require_onto()
-
     def _write_graphs(self, directory, graphs):
         args = []
         for wave, payload in graphs.items():
@@ -669,7 +648,7 @@ class CoveragePathTests(unittest.TestCase):
         ])
         with tempfile.TemporaryDirectory() as tmp:
             table = write_json(tmp, "table.json", minimal_table())
-            args = ["coverage", str(table), "--onto-root", self.onto, "--format", "json", *self._write_graphs(tmp, graphs)]
+            args = ["coverage", str(table), "--format", "json", *self._write_graphs(tmp, graphs)]
             result = run(args)
         self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
         self.assertNotIn("TypeError", result.stderr)
@@ -680,7 +659,7 @@ class CoveragePathTests(unittest.TestCase):
     def test_coverage_text_output_lists_waves_and_candidates(self):
         with tempfile.TemporaryDirectory() as tmp:
             table = write_json(tmp, "table.json", minimal_table())
-            args = ["coverage", str(table), "--onto-root", self.onto, "--format", "text", *self._write_graphs(tmp, fixture_graphs())]
+            args = ["coverage", str(table), "--format", "text", *self._write_graphs(tmp, fixture_graphs())]
             result = run(args)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertIn("command coverage", result.stdout)
@@ -699,7 +678,7 @@ class CoveragePathTests(unittest.TestCase):
         graphs["concepts"]["edges"].append({"kind": "novel", "source": "p", "target": "q"})
         with tempfile.TemporaryDirectory() as tmp:
             path = write_json(tmp, "table.json", table)
-            args = ["coverage", str(path), "--onto-root", self.onto, "--format", "text", *self._write_graphs(tmp, graphs)]
+            args = ["coverage", str(path), "--format", "text", *self._write_graphs(tmp, graphs)]
             result = run(args)
         self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
         self.assertIn("error stale audit: ghost", result.stdout)
@@ -707,74 +686,37 @@ class CoveragePathTests(unittest.TestCase):
         self.assertIn("stale ghost", result.stdout)
         self.assertIn("unclassified novel edges 1", result.stdout)
 
-    def test_onto_root_supplies_the_checkout(self):
+    def test_the_shipped_copy_is_used_whatever_the_environment_says(self):
+        """📦 ONTO_ROOT / ONTO_CHECKOUT name nothing any more: coverage reads the pinned copy and records it."""
         with tempfile.TemporaryDirectory() as tmp:
             table = write_json(tmp, "table.json", minimal_table())
             graph_args = self._write_graphs(tmp, fixture_graphs())
             env = os.environ.copy()
-            env["ONTO_ROOT"] = f"  {self.onto}  "
-            env.pop("ONTO_CHECKOUT", None)
+            env["ONTO_ROOT"] = env["ONTO_CHECKOUT"] = str(Path(tmp) / "no-such-onto")
             env["TAXONTOY_TABLE"] = "/no/such/table.json"
             result = run(["coverage", str(table), "--format", "json", *graph_args], env=env)
+            retired = run(["coverage", str(table), "--onto-root", tmp, "--format", "json", *graph_args], env=env)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "ontolib/graph_algorithms.py")
+        self.assertEqual(payload["onto"], {"path": ONTO_COPY, "sha256": hashlib.sha256((ROOT / ONTO_COPY).read_bytes()).hexdigest()})
+        self.assertEqual((retired.returncode, retired.stdout), (2, ""))
+        self.assertIn("--onto-root", retired.stderr)
 
-    def test_validate_ignores_a_missing_onto_and_old_env_vars(self):
+    def test_validate_ignores_old_env_vars(self):
         env = os.environ.copy()
-        env.pop("ONTO_ROOT", None)
-        env.pop("ONTO_CHECKOUT", None)
+        env["ONTO_ROOT"] = env["ONTO_CHECKOUT"] = "/no/such/onto"
         env["TAXONTOY_TABLE"] = "/no/such/table.json"
         no_table = run(["validate", "--json"], env=env)
         self.assertEqual(no_table.returncode, 0, no_table.stderr + no_table.stdout)
         self.assertEqual(json.loads(no_table.stdout)["inputs"][0]["path"], "otl-relations.toon")
-
-        with tempfile.TemporaryDirectory() as tmp:
-            bad = Path(tmp) / "empty"
-            bad.mkdir()
-            table = write_json(tmp, "table.json", minimal_table())
-            graph_args = self._write_graphs(tmp, fixture_graphs())
-            env["ONTO_ROOT"] = str(bad)
-            no_onto = run(["coverage", str(table), "--format", "json", *graph_args], env=env)
-        self.assertEqual(no_onto.returncode, 1)
-        self.assertIn("ONTO_ROOT", no_onto.stderr)
-        self.assertNotIn("Traceback", no_onto.stderr)
-
-    def test_blank_onto_root_argument_does_not_fall_through(self):
-        env = os.environ.copy()
-        env["ONTO_ROOT"] = self.onto
-        with tempfile.TemporaryDirectory() as tmp:
-            table = write_json(tmp, "table.json", minimal_table())
-            graph_args = self._write_graphs(tmp, fixture_graphs())
-            no_onto = run(
-                ["coverage", str(table), "--onto-root", "   ", "--format", "json", *graph_args],
-                env=env,
-            )
-        self.assertEqual(no_onto.returncode, 1)
-        self.assertIn("ONTO_ROOT", no_onto.stderr)
-        self.assertNotIn(self.onto, no_onto.stderr)
-        self.assertNotIn("Traceback", no_onto.stderr)
-
-    def test_padded_environment_paths_are_stripped(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            table = write_json(tmp, "table.json", minimal_table())
-            graph_args = self._write_graphs(tmp, fixture_graphs())
-            env = os.environ.copy()
-            env["ONTO_ROOT"] = f"  {self.onto}  "
-            env.pop("ONTO_CHECKOUT", None)
-            result = run(["coverage", str(table), "--format", "json", *graph_args], env=env)
-        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        payload = json.loads(result.stdout)
-        self.assertTrue(payload["ok"])
-        self.assertEqual((ROOT / payload["onto"]["path"]).resolve(), Path(self.onto) / "ontolib/graph_algorithms.py")
 
     def test_coverage_rejects_a_broken_table(self):
         data = minimal_table()
         del data["excluded"]
         with tempfile.TemporaryDirectory() as tmp:
             table = write_json(tmp, "table.json", data)
-            args = ["coverage", str(table), "--onto-root", self.onto, "--json", *self._write_graphs(tmp, fixture_graphs())]
+            args = ["coverage", str(table), "--json", *self._write_graphs(tmp, fixture_graphs())]
             result = run(args)
         self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
         payload = json.loads(result.stdout)
@@ -793,7 +735,7 @@ class CoveragePathTests(unittest.TestCase):
                 written[wave] = write_json(tmp, f"{wave}.json", payload)
 
             def cover(*graph_args):
-                return run(["coverage", str(table), "--onto-root", self.onto, "--json", *graph_args])
+                return run(["coverage", str(table), "--json", *graph_args])
 
             bad_form = cover("--graph", "no-equals")
             self.assertEqual(bad_form.returncode, 1)
@@ -833,91 +775,27 @@ class CoveragePathTests(unittest.TestCase):
         graphs["audit"]["edges"].append({"source": "b", "relation": "dependsOn", "target": "a"})
         with tempfile.TemporaryDirectory() as tmp:
             table = write_json(tmp, "table.json", minimal_table())
-            result = run(["coverage", str(table), "--onto-root", self.onto, "--json", *self._write_graphs(tmp, graphs)])
+            result = run(["coverage", str(table), "--json", *self._write_graphs(tmp, graphs)])
         self.assertEqual(result.returncode, 1)
         self.assertIn("direction audit.dependsOn: forward relation is symmetric", result.stdout)
 
-    def test_graph_algorithms_errors(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            table = write_json(tmp, "table.json", minimal_table())
-            graph_args = self._write_graphs(tmp, fixture_graphs())
-            missing = run(["coverage", str(table), "--onto-root", str(tmp), "--json", *graph_args])
-            self.assertEqual(missing.returncode, 1)
-            self.assertIn("ONTO_ROOT", missing.stderr)
-            self.assertIn("knowledgegraph.py", missing.stderr)  # checkout marker remains the resolver contract
-            self.assertNotIn("Traceback", missing.stderr)
+    def test_graph_algorithms_is_the_one_shipped_module(self):
+        from taxolib import graph_algorithms
 
-            (tmp / "ontolib").mkdir(exist_ok=True)
-            (tmp / "ontolib/__init__.py").touch()
-            (tmp / "ontolib/knowledgegraph.py").touch()
-            (tmp / "ontolib/graph_algorithms.py").write_text("def other():\n    return None\n", encoding="utf-8")
-            incomplete = run(["coverage", str(table), "--onto-root", str(tmp), "--json", *graph_args])
-            self.assertEqual(incomplete.returncode, 1)
-            self.assertIn("has no relation_cycles", incomplete.stderr)
-            self.assertNotIn("Traceback", incomplete.stderr)
-
-            (tmp / "ontolib").mkdir(exist_ok=True)
-            (tmp / "ontolib/__init__.py").touch()
-            (tmp / "ontolib/graph_algorithms.py").write_text("def (\n", encoding="utf-8")
-            broken = run(["coverage", str(table), "--onto-root", str(tmp), "--json", *graph_args])
-            self.assertEqual(broken.returncode, 1)
-            self.assertNotIn("Traceback", broken.stderr)
-            self.assertEqual(broken.stderr.count("\n"), 1)
-            self.assertIn("graph_algorithms.py", broken.stderr)
-
-    def test_load_graph_algorithms_uses_one_canonical_module(self):
-        from unittest import mock
-        import types
-
-        directory = Path(self.onto).resolve()
-        with mock.patch.object(sys, "path", list(sys.path)):
-            loaded = taxontoy._load_graph_algorithms(directory)
-            from ontolib import graph_algorithms
-            self.assertIs(loaded, graph_algorithms)
-            self.assertIs(taxontoy._load_graph_algorithms(directory), graph_algorithms)
-            self.assertNotIn("taxontoy_onto_graph_algorithms", sys.modules)
-            self.assertNotIn("taxontoy_onto_knowledgegraph", sys.modules)
-            wrong = types.ModuleType("ontolib.graph_algorithms")
-            wrong.__file__ = str(directory / "unexpected" / "graph_algorithms.py")
-            with mock.patch.dict(sys.modules, {"ontolib.graph_algorithms": wrong}):
-                with self.assertRaisesRegex(ValueError, "ONTO_ROOT"):
-                    taxontoy._load_graph_algorithms(directory)
-
-            # A missing public capability is an error even when the source origin is correct.
-            with mock.patch.object(graph_algorithms, "relation_cycles", None):
-                with self.assertRaisesRegex(ValueError, "has no relation_cycles"):
-                    taxontoy._load_graph_algorithms(directory)
+        self.assertIs(taxontoy._graph_algorithms(), graph_algorithms)
+        self.assertEqual(Path(graph_algorithms.__file__).resolve(), ROOT / ONTO_COPY)
+        self.assertNotIn("ontolib.graph_algorithms", sys.modules)
 
     def test_unmatched_exceptions_propagate(self):
         from unittest import mock
 
-        class Boom(BaseException):
-            pass
-
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            (directory / "ontolib").mkdir(exist_ok=True)
-            (directory / "ontolib/__init__.py").touch()
-            (directory / "ontolib/graph_algorithms.py").write_text("x = 1\n", encoding="utf-8")
-            with mock.patch.object(sys, "path", list(sys.path)):
-                with mock.patch.object(onto_path, "verify_origin", side_effect=Boom()):
-                    with self.assertRaises(Boom):
-                        taxontoy._load_graph_algorithms(directory)
-            with mock.patch.object(onto_path, "bind", side_effect=Boom()):
-                with self.assertRaises(Boom):
-                    taxontoy._onto_root(directory)
-            with mock.patch.object(onto_path, "bind", side_effect=RuntimeError("resolver failure")):
-                with self.assertRaisesRegex(ValueError, "resolver failure"):
-                    taxontoy._onto_root(directory)
             with mock.patch.object(taxontoy.Path, "relative_to", side_effect=RuntimeError("nope")):
                 with self.assertRaises(RuntimeError):
                     taxontoy._bundled("otl-relations.toon")
                 with self.assertRaises(RuntimeError):
                     taxontoy._display_path(directory)
-            with mock.patch.object(onto_path, "explicit_from_argv", side_effect=RuntimeError("nope")):
-                with self.assertRaises(RuntimeError):
-                    taxontoy.main(["validate", str(TABLE)])
 
     def test_alias_candidates_include_case_and_skip_empty_pair_sets(self):
         self.assertEqual(taxontoy._separator_key("_foo__bar-"), ("foo", "bar"))
@@ -1013,7 +891,7 @@ class CoveragePathTests(unittest.TestCase):
         table["audit"]["ghost"] = "dependency"
         table["direction"]["ghost"] = "forward"
         table["excluded"]["audit"] = sorted([*table["excluded"]["audit"], "ghost"])
-        graph_algorithms = taxontoy._load_graph_algorithms(self.onto)
+        graph_algorithms = taxontoy._graph_algorithms()
         graphs = {wave: payload["edges"] for wave, payload in fixture_graphs().items()}
         waves, _errors = taxontoy.cover_waves(table, graphs, graph_algorithms)
         self.assertFalse(waves["audit"]["partition"]["holds"])
@@ -1058,7 +936,7 @@ class CoveragePathTests(unittest.TestCase):
     def test_holds_is_false_when_classified_and_excluded_overlap(self):
         table = minimal_table()
         table["excluded"]["audit"] = sorted([*table["excluded"]["audit"], "dependsOn"])
-        graph_algorithms = taxontoy._load_graph_algorithms(self.onto)
+        graph_algorithms = taxontoy._graph_algorithms()
         graphs = {wave: payload["edges"] for wave, payload in fixture_graphs().items()}
         waves, errors = taxontoy.cover_waves(table, graphs, graph_algorithms)
         self.assertFalse(waves["audit"]["partition"]["holds"])
@@ -1517,10 +1395,9 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(payload["inputs"][0]["path"], "otl-relations.toon")
 
     def test_padded_graph_paths_are_stripped(self):
-        onto = require_onto()
         with tempfile.TemporaryDirectory() as tmp:
             table = write_json(tmp, "table.json", minimal_table())
-            args = ["coverage", str(table), "--onto-root", onto, "--json"]
+            args = ["coverage", str(table), "--json"]
             for wave, payload in fixture_graphs().items():
                 path = write_json(tmp, f"{wave}.json", payload)
                 args.extend(["--graph", f"{wave}=  {path}  "])
@@ -3328,7 +3205,7 @@ class RelationV3Tests(unittest.TestCase):
         payload = json.loads(checked.stdout)
         self.assertEqual(payload["excluded"]["audit"], ["blocks", "depends_on", "observes", "overlapsWith"])
         graphs = {wave: body["edges"] for wave, body in fixture_graphs().items()}
-        waves, errors = taxontoy.cover_waves(table, graphs, taxontoy._load_graph_algorithms(require_onto()))
+        waves, errors = taxontoy.cover_waves(table, graphs, taxontoy._graph_algorithms())
         self.assertEqual(errors, [])
         for body in waves.values():
             self.assertNotIn("edge_weight", body)
@@ -3416,7 +3293,7 @@ class RelationV3Tests(unittest.TestCase):
         table = _v3_table()
         graphs = {wave: list(body["edges"]) for wave, body in fixture_graphs().items()}
         graphs["audit"].append("not-an-edge")
-        waves, errors = taxontoy.cover_waves(table, graphs, taxontoy._load_graph_algorithms(require_onto()), {})
+        waves, errors = taxontoy.cover_waves(table, graphs, taxontoy._graph_algorithms(), {})
         self.assertTrue(any(error.startswith("malformed audit:") for error in errors))
         weight = waves["audit"]["edge_weight"]
         self.assertEqual(weight["classified"], 2)
@@ -3554,7 +3431,7 @@ class RelationV3Tests(unittest.TestCase):
         graphs["audit"]["edges"].append({"relation": "belongsTo", "source": "issue", "target": "repo"})
         with tempfile.TemporaryDirectory() as tmp:
             path = write_json(tmp, "table.json", table)
-            args = ["coverage", str(path), "--onto-root", require_onto(), "--format", "text"]
+            args = ["coverage", str(path), "--format", "text"]
             for wave, payload in graphs.items():
                 graph = write_json(tmp, f"{wave}.json", payload)
                 args.extend(["--graph", f"{wave}={graph}"])
@@ -3568,7 +3445,7 @@ class RelationV3Tests(unittest.TestCase):
             checked = run(["validate", str(path), "--format", "text"])
             self.assertIn("excluded audit depends_on alias alias_of dependsOn since 2026-11-21", checked.stdout)
             bare = fixture_graphs()
-            bare_args = ["coverage", str(path), "--onto-root", require_onto(), "--format", "text"]
+            bare_args = ["coverage", str(path), "--format", "text"]
             for wave, payload in bare.items():
                 graph = write_json(tmp, f"bare-{wave}.json", payload)
                 bare_args.extend(["--graph", f"{wave}={graph}"])
@@ -3974,7 +3851,7 @@ class RelationV3Tests(unittest.TestCase):
             graphs = fixture_graphs()
             graphs["audit"]["nodes"] = [{"id": "a", "type": "PullRequest"}, {"id": "b", "type": "PullRequest"}, {"id": "c", "type": "PullRequest"}]
             graphs["audit"]["edges"].append({"relation": "belongsTo", "source": "a", "target": "gone"})
-            args = ["coverage", str(table_path), "--onto-root", require_onto(), "--format", "text"]
+            args = ["coverage", str(table_path), "--format", "text"]
             for wave, payload in graphs.items():
                 args.extend(["--graph", f"{wave}={write_json(tmp, f'{wave}.json', payload)}"])
             text = run(args)

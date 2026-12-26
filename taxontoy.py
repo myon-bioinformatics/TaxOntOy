@@ -2,7 +2,8 @@
 and check repository and structure graphs.
 
 The table, manifest, and repository graph default to the files beside this
-program. coverage and structure resolve ONTO when they run, and not before.
+program. coverage and structure use ONTO's graph procedures from the pinned copy under
+taxolib/ (vendor.lock.json), loaded when they run and not before.
 """
 from __future__ import annotations
 
@@ -15,8 +16,6 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
-
-from taxolib import onto_path
 
 __version__ = "0.6.0"
 SCHEMA_V2 = "taxontoy-relations/2"
@@ -695,37 +694,11 @@ def property_candidates(table, edges_by_name, node_types):
     return found, notes
 
 
-def _load_graph_algorithms(directory):
-    """Load ontolib/graph_algorithms.py from a resolved root. A broken file is one line."""
-    return _load_onto_module(directory, "graph_algorithms", ("relation_cycles", "topological_order"))
+def _graph_algorithms():
+    """📦 ONTO's graph procedures, from the pinned copy this repository ships (vendor.lock.json); loaded by the commands that use it."""
+    from taxolib import graph_algorithms
 
-
-def _load_onto_module(directory, name, required):
-    """Use the normal ONTO package identity and the existing checkout origin check."""
-    path = Path(directory) / "ontolib" / (name + ".py")
-    qualified = "ontolib." + name
-    try:
-        onto_path.install_root(directory)
-        onto_path.verify_origin(directory, (qualified,), onto_path.ONTO_ENV)
-        module = sys.modules[qualified]
-    except Exception as error:
-        raise ValueError(f"{path}: {error}") from None
-    for attr in required:
-        if not callable(getattr(module, attr, None)):
-            raise ValueError(f"{path} has no {attr}")
-    return module
-
-
-def _onto_root(explicit):
-    """Resolve ONTO only for the command that imports it."""
-    chosen = None if explicit is None else {"ONTO": explicit}
-    try:
-        found = onto_path.bind(Path(__file__), chosen, names=("ONTO",))
-    except onto_path.RootError as error:
-        raise ValueError(str(error)) from None
-    except Exception as error:
-        raise ValueError(str(error)) from None
-    return found["ONTO"]
+    return graph_algorithms
 
 
 def _symmetric(edges):
@@ -1982,7 +1955,7 @@ def _parse_graphs(values):
     return graphs, types, list(seen.values())
 
 
-def classify_structure(graph, root):
+def classify_structure(graph):
     """Classify the relations and components of one SSIS coordinate observation."""
     if not isinstance(graph, dict) or graph.get("schema") != "structure-graph/1":
         raise ValueError("expected structure-graph/1")
@@ -1998,10 +1971,11 @@ def classify_structure(graph, root):
                     raise ValueError(f"missing or invalid structure graph field: {key}")
     vocabulary = {"hasResidue": (["Model"], "Residue"), "hasAtom": (["Residue"], "Atom"),
                   "nearAtom": (["Atom"], "Atom")}
-    checker = _load_onto_module(root, "ontology", ("violations",))
-    errors = checker.violations(graph, vocabulary)
+    from taxolib import ontology
+
+    errors = ontology.violations(graph, vocabulary)
     hierarchy = [e for e in edges if e["relation"] in ("hasResidue", "hasAtom")]
-    order = _load_graph_algorithms(root).topological_order(hierarchy)
+    order = _graph_algorithms().topological_order(hierarchy)
     parents = defaultdict(int)
     for edge in hierarchy:
         parents[edge["target"]] += 1
@@ -2049,7 +2023,6 @@ def main(argv=None):
 
     structure = commands.add_parser("structure", allow_abbrev=False, help="classify an SSIS coordinate graph and check containment")
     structure.add_argument("graph", type=Path,help="structure-graph/1 JSON")
-    structure.add_argument("--onto-root", type=Path,help="ONTO checkout (default: ONTO_ROOT, then a sibling or ancestor checkout)")
     structure.add_argument("--output", type=Path,help="write the report here instead of stdout")
 
     validate = commands.add_parser("validate", allow_abbrev=False, help="check the classification table")
@@ -2059,10 +2032,6 @@ def main(argv=None):
     cover = commands.add_parser("coverage", allow_abbrev=False, help="partition relation names in OTL graphs")
     cover.add_argument("table", nargs="?", type=Path,help="classification table (default: the bundled otl-relations.toon)")
     cover.add_argument("--graph", action="append", default=[], metavar="WAVE=PATH",help="OTL graph for one profile, audit|concepts|cases=PATH (repeatable)")
-    cover.add_argument(
-        "--onto-root", type=Path,
-        help="ONTO checkout (default: ONTO_ROOT, then a sibling or ancestor checkout)",
-    )
     cover.add_argument("--strict", action="store_true", help="exit 2 when coverage is not closed")
     _add_format(cover, "json")
 
@@ -2107,15 +2076,10 @@ def main(argv=None):
         argv = sys.argv[1:]
     else:
         argv = list(argv)
-    try:
-        onto_path.explicit_from_argv(argv)
-    except onto_path.RootError as error:
-        print(f"taxontoy: {error}", file=sys.stderr)
-        return 1
     args = parser.parse_args(argv)
     try:
         if args.command == "structure":
-            payload = classify_structure(_parse_json(Path(args.graph).read_text(encoding="utf-8")), _onto_root(args.onto_root))
+            payload = classify_structure(_parse_json(Path(args.graph).read_text(encoding="utf-8")))
             _emit(_dump(payload), args.output)
             return 0 if payload["ok"] else 1
         fmt = _format(args)
@@ -2263,8 +2227,7 @@ def main(argv=None):
             }
             _emit(_render(payload, fmt), output)
             return 0 if payload["ok"] else 1
-        root = _onto_root(args.onto_root)
-        graph_algorithms = _load_graph_algorithms(root)
+        graph_algorithms = _graph_algorithms()
         marker = Path(graph_algorithms.__file__)
         waves, cover_errors = cover_waves(data, graphs, graph_algorithms, types)
         payload = {

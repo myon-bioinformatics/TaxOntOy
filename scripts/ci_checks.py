@@ -25,7 +25,7 @@ cli_args = load_cli_args()
 
 def _report_commit(root: Path, repository: str) -> str:
     """Read the immutable report input revision from the project declaration."""
-    key = {"OnTautoLogy": "otl_commit", "ONTO": "onto_commit"}[repository]
+    key = {"OnTautoLogy": "otl_commit"}[repository]
     with (root / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)
     try:
@@ -116,50 +116,50 @@ def build_graphs(root: Path, otl_dir: Path, build_dir: Path) -> None:
     _write_canonical_graph(json.loads(cases.stdout), build_dir / "cases.json")
 
 
-def cmd_regenerate(root: Path, *, update: bool = False, onto_dir: Path | None = None, otl_dir: Path | None = None) -> int:
-    """Regenerate TaxOntOy JSON outputs and either diff against committed files or overwrite them."""
-    onto_path = Path(os.environ.get("ONTO_ROOT") or root / "ONTO") if onto_dir is None else onto_dir
+def cmd_regenerate(root: Path, *, update: bool = False, otl_dir: Path | None = None) -> int:
+    """Regenerate TaxOntOy JSON outputs and either diff against committed files or overwrite them.
+
+    ONTO's graph procedures are the pinned copy under taxolib/ (vendor.lock.json); only OnTautoLogy is checked out.
+    """
     otl_path = root / "otl" if otl_dir is None else otl_dir
     build_dir = root / "build"
     # Committed reports record input paths verbatim, so graphs are passed relative to the checkout.
     rel = Path(_rel(root, build_dir))
     env = os.environ.copy()
-    with _report_checkout(root, onto_path, "ONTO") as checked_onto:
-        env["ONTO_ROOT"] = str(checked_onto.resolve())
-        try:
-            with _report_checkout(root, otl_path, "OnTautoLogy") as report_source:
-                build_graphs(root, report_source, build_dir)
-            pairs: list[tuple[Path, Path]] = []
+    try:
+        with _report_checkout(root, otl_path, "OnTautoLogy") as report_source:
+            build_graphs(root, report_source, build_dir)
+        pairs: list[tuple[Path, Path]] = []
 
-            def run_cli(args: list[str], output: Path, committed: Path) -> None:
-                cli_args.run_command(cli_args.Command([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)]),
-                     cwd=root, env=env, capture=False, check=True)
-                pairs.append((committed, output))
+        def run_cli(args: list[str], output: Path, committed: Path) -> None:
+            cli_args.run_command(cli_args.Command([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)]),
+                 cwd=root, env=env, capture=False, check=True)
+            pairs.append((committed, output))
 
-            common_graphs = [
-                "--graph", f"audit={rel / 'audit.json'}",
-                "--graph", f"concepts={rel / 'concepts.json'}",
-                "--graph", f"cases={rel / 'cases.json'}",
-            ]
-            run_cli(["coverage", *common_graphs], build_dir / "coverage.json", root / "coverage.json")
-            run_cli(["candidates", *common_graphs], build_dir / "candidates.json", root / "candidates.json")
-            run_cli(["graph"], build_dir / "repos-graph.json", root / "fixtures/repos/graph.json")
-            run_cli(["properties"], build_dir / "repos-properties.json", root / "repos-properties.json")
-            for profile in ("audit", "concepts", "cases"):
-                run_cli(["rank-unclassified", str(rel / f"{profile}.json"), "--profile", profile],
-                        build_dir / f"ranking-{profile}.json", root / f"ranking-{profile}.json")
-            for committed, generated in pairs:
-                _compare_or_update(committed, generated, update=update)
-        finally:
-            if update and build_dir.exists():
-                shutil.rmtree(build_dir)
+        common_graphs = [
+            "--graph", f"audit={rel / 'audit.json'}",
+            "--graph", f"concepts={rel / 'concepts.json'}",
+            "--graph", f"cases={rel / 'cases.json'}",
+        ]
+        run_cli(["coverage", *common_graphs], build_dir / "coverage.json", root / "coverage.json")
+        run_cli(["candidates", *common_graphs], build_dir / "candidates.json", root / "candidates.json")
+        run_cli(["graph"], build_dir / "repos-graph.json", root / "fixtures/repos/graph.json")
+        run_cli(["properties"], build_dir / "repos-properties.json", root / "repos-properties.json")
+        for profile in ("audit", "concepts", "cases"):
+            run_cli(["rank-unclassified", str(rel / f"{profile}.json"), "--profile", profile],
+                    build_dir / f"ranking-{profile}.json", root / f"ranking-{profile}.json")
+        for committed, generated in pairs:
+            _compare_or_update(committed, generated, update=update)
+    finally:
+        if update and build_dir.exists():
+            shutil.rmtree(build_dir)
     return 0
 
 
 def cmd_inference(root: Path) -> int:
-    """Verify ONTO checkout inference through isolated stdlib CLI calls."""
+    """Verify that isolated stdlib CLI calls need no environment: the shipped ONTO copy and bundled table are enough."""
     clean_env = os.environ.copy()
-    for key in ("ONTO_ROOT", "ONTO_CHECKOUT", "TAXONTOY_TABLE", "TAXONTOY_GRAPH",
+    for key in ("TAXONTOY_TABLE", "TAXONTOY_GRAPH",
                 "TAXONTOY_MANIFEST", "TAXONTOY_PIN_AUDIT", "TAXONTOY_REPO", "PYTHONPATH"):
         clean_env.pop(key, None)
 
@@ -188,12 +188,8 @@ def cmd_inference(root: Path) -> int:
 
 
 def cmd_follow_main_check(root: Path) -> int:
-    """Run stdlib unittest against the declared ONTO revision in a temporary checkout."""
-    with tempfile.TemporaryDirectory(prefix="taxontoy-check.") as tmp:
-        with _report_checkout(root, Path(tmp) / "ONTO", "ONTO") as onto_dir:
-            env = os.environ.copy()
-            env["ONTO_ROOT"] = str(onto_dir)
-            cli_args.run_command(cli_args.Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, env=env, capture=False, check=True)
+    """Run stdlib unittest against the files follow-main just placed (the ONTO copy included)."""
+    cli_args.run_command(cli_args.Command([sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-q"]), cwd=root, capture=False, check=True)
     return 0
 
 
@@ -202,19 +198,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     regen = sub.add_parser("regenerate", help="Regenerate TaxOntOy JSON outputs and verify or update committed files.")
     regen.add_argument("--update", action="store_true", help="Overwrite committed outputs and remove the temporary build directory.")
-    sub.add_parser("inference", help="Verify ONTO inference without env vars through the stdlib CLI.")
-    sub.add_parser("follow-main-check", help="Run unittest against the declared ONTO revision in a temporary checkout.")
-    report_ref = sub.add_parser("report-onto-ref", help="Emit the declared ONTO report revision as a GitHub Actions output.")
-    report_ref.add_argument("--github-output", type=Path, help="Append to the declared GitHub Actions output file.")
+    sub.add_parser("inference", help="Verify the stdlib CLI without env vars.")
+    sub.add_parser("follow-main-check", help="Run unittest against the files follow-main placed.")
     args = parser.parse_args(argv)
-    if args.command == "report-onto-ref":
-        record = "onto_commit=" + _report_commit(ROOT, "ONTO") + "\n"
-        if args.github_output is None:
-            sys.stdout.write(record)
-        else:
-            with args.github_output.open("a", encoding="utf-8") as stream:
-                stream.write(record)
-        return 0
     if args.command == "regenerate":
         return cmd_regenerate(ROOT, update=args.update)
     if args.command == "inference":

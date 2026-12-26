@@ -34,9 +34,6 @@ class CopiedTraceTests(unittest.TestCase):
             pkg = Path(folder, "taxolib")
             pkg.mkdir()
             shutil.copyfile(branchcov.ROOT / "taxolib" / "__init__.py", pkg / "__init__.py")
-            resolver = branchcov.ROOT / "taxolib" / "onto_path.py"
-            shutil.copyfile(resolver, pkg / resolver.name)
-            shutil.copyfile(resolver.with_name("checkout-roots.json"), pkg / "checkout-roots.json")
             source = branchcov.ROOT / "taxontoy.py"
             shutil.copyfile(source, Path(folder) / source.name)
             result = branchcov.cli_args.run_command(branchcov.command(script, report, []))
