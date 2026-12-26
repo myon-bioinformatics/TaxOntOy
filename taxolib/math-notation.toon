@@ -89,7 +89,7 @@ symbols[89]{name,char,kind}:
   left,"",layout
   right,"",layout
   displaystyle,"",layout
-scripts[17]{plain,raised,lowered}:
+scripts[22]{plain,raised,lowered}:
   "0",⁰,₀
   "1",¹,₁
   "2",²,₂
@@ -106,4 +106,9 @@ scripts[17]{plain,raised,lowered}:
   (,⁽,₍
   ),⁾,₎
   n,ⁿ,ₙ
+  a,ᵃ,ₐ
+  e,ᵉ,ₑ
   i,ⁱ,ᵢ
+  j,ʲ,ⱼ
+  o,ᵒ,ₒ
+  x,ˣ,ₓ
