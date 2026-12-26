@@ -177,6 +177,16 @@ class InstalledLayoutTests(unittest.TestCase):
                 for source in sources:
                     self.assertEqual(Path(target).relative_to("share/taxontoy") / Path(source).name, Path(source), source)
                     shutil.copy(ROOT / source, prefix / target / Path(source).name)
+            # Simulate the installed wheel's RECORD, including its data location.
+            info = site / "taxontoy-0.6.0.dist-info"
+            info.mkdir()
+            (info / "METADATA").write_text("Name: taxontoy\nVersion: 0.6.0\n", encoding="utf-8")
+            records = ["taxontoy.py,,", os.path.relpath(prefix / "share/taxontoy/otl-relations.toon", site) + ",,"]
+            (info / "RECORD").write_text("\n".join(records) + "\n", encoding="utf-8")
+            # An unrelated distribution can occupy these same names in site-packages.
+            (site / "vendor").mkdir()
+            (site / "vendor/cli_args.py").write_text("raise RuntimeError('WRONG_VENDOR')\n", encoding="utf-8")
+            shutil.copy(ROOT / "otl-relations.toon", site / "otl-relations.toon")
             write_json(work, "structure.json", STRUCTURE)
             launch = ("import os, runpy, sys\nsys.prefix = sys.argv.pop(1)\nsys.argv[0] = sys.argv.pop(1)\n"
                       "sys.path.insert(0, os.path.dirname(sys.argv[0]))\n"
@@ -207,7 +217,15 @@ class InstalledLayoutTests(unittest.TestCase):
         self.assertEqual(shipped("vendor/cli_args.py"), ROOT / "vendor/cli_args.py")
         self.assertEqual(shipped("otl-relations.toon"), ROOT / "otl-relations.toon")
         import sys
-        self.assertEqual(shipped("no/such/file"), Path(sys.prefix) / "share/taxontoy/no/such/file")
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            foreign = Path(tmp) / "share/taxontoy/no/such/file"
+            foreign.parent.mkdir(parents=True)
+            foreign.write_text("unrelated installation", encoding="utf-8")
+            with patch.object(sys, "prefix", tmp):
+                self.assertEqual(shipped("no/such/file"), ROOT / "no/such/file")
+                self.assertFalse(shipped("no/such/file").exists())
 
 
 class ConftestTests(unittest.TestCase):
