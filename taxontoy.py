@@ -17,6 +17,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from taxolib import shipped
+
 __version__ = "0.6.0"
 SCHEMA_V2 = "taxontoy-relations/2"
 SCHEMA_ID = "taxontoy-relations/3"
@@ -106,7 +108,7 @@ def _json_structure():
     """Ironmate's ``ironlib/json_structure.py`` and its TOON codec, vendored under ``vendor/`` (vendor.lock.json)."""
     from taxolib import load_cli_args
 
-    return load_cli_args().load_vendored("taxontoy_json_structure", Path(__file__).resolve().parent / "vendor/json_structure.py")
+    return load_cli_args().load_vendored("taxontoy_json_structure", shipped("vendor/json_structure.py"))
 
 
 def parse_table(text):
@@ -1666,8 +1668,8 @@ def _opt_path(value):
 
 
 def _bundled(relative):
-    """A file shipped beside this program, relative to the working directory when it can be."""
-    path = Path(__file__).resolve().parent / relative
+    """A file shipped with this program (taxolib.shipped), relative to the working directory when it can be."""
+    path = shipped(relative).resolve()
     try:
         shown = path.relative_to(Path.cwd().resolve())
     except ValueError:
