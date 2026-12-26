@@ -34,7 +34,7 @@ jobs:
         run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p test_fleet.py -k RegenerationContractTests
 
   test:
-    # 🔁 On schedule, test the commit follow-main produced (ONTO main + refreshed records), not the pre-sync main.
+    # 🔁 On schedule, test the commit follow-main produced (refreshed copies and records), not the pre-sync main.
     needs: [follow-main]
     if: ${{ !cancelled() && ((github.event_name != 'schedule' || needs.follow-main.outputs.result-commit-sha != '')) && github.event.schedule != '53 0-19,21-23 * * *' }}
     timeout-minutes: 30
@@ -44,7 +44,6 @@ jobs:
         python: ['3.x']
     env:
       UV_PYTHON_PREFERENCE: only-managed
-      ONTO_ROOT: ${{ github.workspace }}/ONTO
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,18 +53,9 @@ jobs:
         with:
           version: latest
           python-version: ${{ matrix.python == '3.x' && '3' || matrix.python }}
-      - name: Read declared ONTO report revision
-        id: report-inputs
-        run: uv run --no-project python -S scripts/ci_checks.py report-onto-ref --github-output "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/ONTO
-          ref: ${{ steps.report-inputs.outputs.onto_commit }}
-          path: ONTO
-          persist-credentials: false
       # 🐺 Err-o-RoadRunner's sentinel watches the suite, 🎭 NagoyAction gates its observation and PythDRagoras judges
       # each condition (ONTO: graph, SakAnalytics: proportions). The parent's shared sentinel action fetches them from main;
-      # the report ONTO above stays pinned.
+      # the product's own ONTO graph procedures are the pinned copy under taxolib/ (vendor.lock.json).
       - name: Fetch the sentinel and its gate providers
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main
         with:
@@ -92,7 +82,7 @@ jobs:
           artifact: sentinel-py${{ matrix.python }}
       - name: Regenerate coverage and fail on drift
         run: uv run --no-project python -S scripts/ci_checks.py regenerate
-      - name: Inference finds ONTO with no env vars
+      - name: The CLI needs no env vars
         run: uv run --no-project python -S scripts/ci_checks.py inference
 
       - name: Preserve raw JUnit (including failed tests)

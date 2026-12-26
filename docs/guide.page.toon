@@ -29,7 +29,7 @@ blocks[3]:
                 title: 🧮 グラフとの対応を数える
                 text: 3つの弾のグラフ JSON を渡します。
                 blocks[1]{type,text}:
-                  output,"$ python -S taxontoy.py coverage otl-relations.toon \\\n    --graph audit=build/audit.json \\\n    --graph concepts=build/concepts.json \\\n    --graph cases=build/cases.json \\\n    --onto-root ../ONTO \\\n    --format json"
+                  output,"$ python -S taxontoy.py coverage otl-relations.toon \\\n    --graph audit=build/audit.json \\\n    --graph concepts=build/concepts.json \\\n    --graph cases=build/cases.json \\\n    --format json"
               - type: card
                 title: ❓ ヘルプ
                 text: サブコマンドの一覧です。
@@ -59,8 +59,8 @@ blocks[3]:
                       run: true
                     - id: coverage
                       title: 🧮 グラフとの対応を数える
-                      command: python -S taxontoy.py coverage otl-relations.toon --graph audit=build/audit.json --onto-root ../ONTO --format json
-                      needs: 🧭 ONTO の checkout と build/*.json
+                      command: python -S taxontoy.py coverage otl-relations.toon --graph audit=build/audit.json --format json
+                      needs: 🧭 build/*.json
               - label: ⚡ uv
                 intro: uv があれば Python の版を気にせず動きます。
                 runbook:

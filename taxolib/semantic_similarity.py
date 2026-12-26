@@ -1,6 +1,6 @@
 """Semantic similarity of terms in a declared taxonomic DAG.
 
-Use ONTO's canonical common_ancestors; no local traversal or graph model.
+Use ONTO's canonical common_ancestors (the pinned copy in taxolib/); no local traversal or graph model.
 Information content (IC) must be supplied from a consistent external corpus
 or explicitly declared intrinsic method. Never invent frequencies.
 """
@@ -23,8 +23,8 @@ def semantic_similarity(graph, left, right, *, predicate, parent_direction="out"
                         information_content=None):
     """Pairwise hierarchy and IC scores; no common ancestor means undefined.
 
-    ONTO must be explicitly available (installed package or resolved checkout);
-    loading this module does not require ONTO. The selected predicate must
+    ``graph`` is an ONTO ``Graph``, so the caller already has ONTO's ``onto`` module; the
+    ancestor procedure itself is the pinned copy in taxolib/. Loading this module needs neither. The selected predicate must
     represent a taxonomic ancestor relation, not arbitrary biological edges.
 
     Wu-Palmer uses the greatest score over all lowest common ancestors and
@@ -38,7 +38,7 @@ def semantic_similarity(graph, left, right, *, predicate, parent_direction="out"
     IC must cover the queried ancestor union and be monotone along its direct
     parent edges. Values and their source/model are the caller's responsibility.
     """
-    from ontolib.graph_algorithms import common_ancestors
+    from taxolib.graph_algorithms import common_ancestors
 
     result = common_ancestors(graph, [left, right], predicate=predicate,
                               parent_direction=parent_direction)

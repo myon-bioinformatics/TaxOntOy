@@ -21,8 +21,8 @@
   ],
   "ok": true,
   "onto": {
-    "path": "ONTO/ontolib/graph_algorithms.py",
-    "sha256": "332a57e6fb05b97fc408e49399316f174667a0dd74542a2e8b421f6a6f29c45f"
+    "path": "taxolib/graph_algorithms.py",
+    "sha256": "9a9d63950719f546ed500a808cb7bbbe5ed10939a2099731955ffce01d6ba65d"
   },
   "tool": "taxontoy",
   "version": "0.6.0",

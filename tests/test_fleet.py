@@ -19,7 +19,9 @@ class VendorLock(unittest.TestCase):
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
             "tests/branch_trace.py": ("myon-bioinformatics/xprobe", "scripts/branch_trace.py"),
             "tests/xprobe.py": ("myon-bioinformatics/xprobe", "xprobe.py"),
-            "taxolib/onto_path.py": ("myon-bioinformatics/ONTO", "ontolib/onto_path.py"),
+            "taxolib/graph_algorithms.py": ("myon-bioinformatics/ONTO", "ontolib/graph_algorithms.py"),
+            "taxolib/ontology.py": ("myon-bioinformatics/ONTO", "ontolib/ontology.py"),
+            "tests/onto.py": ("myon-bioinformatics/ONTO", "onto.py"),
             "taxolib/ONTO-LICENSE": ("myon-bioinformatics/ONTO", "LICENSE"),
             "tests/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
         })
@@ -37,12 +39,14 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         fleet.check_ci(fleet.repo_root(__file__))
 
     def test_root_scripts_import_only_the_standard_library(self):
-        fleet.check_imports(fleet.repo_root(__file__), "*.py")
+        # 📦 taxolib/graph_algorithms.py and taxolib/ontology.py are ONTO's files (pinned copies): inside functions the CLI does
+        # not call, they import ONTO's own onto / ontolib and the optional rdflib. Nothing else may reach a third party.
+        fleet.check_imports(fleet.repo_root(__file__), "*.py", allow=("onto", "ontolib", "rdflib"))
 
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
-        # CI and regeneration may stage ONTO and OnTautoLogy under the workspace; they are not this repo's sources
-        self.assertEqual(fleet.check_no_vendor_package_imports(ROOT, skip=('ONTO', 'otl')), [])
+        # Regeneration may stage OnTautoLogy under the workspace; it is not this repo's source
+        self.assertEqual(fleet.check_no_vendor_package_imports(ROOT, skip=('otl',)), [])
 
 
 class SharedJUnitHandoffTests(unittest.TestCase):
@@ -121,12 +125,14 @@ class RegenerationContractTests(unittest.TestCase):
         inference = script.split("def cmd_inference(", 1)[1].split("\ndef ", 1)[0]
         self.assertNotIn('"-m", "unittest"', inference)
         self.assertEqual(inference.count('sys.executable, "-S"'), 2)
-        self.assertIn("scripts/ci_checks.py report-onto-ref", workflow)
-        self.assertIn("ref: ${{ steps.report-inputs.outputs.onto_commit }}", workflow)
-        # 🔁 Only the sentinel's gate sources follow main (inside the shared action); the report ONTO stays on its declared commit.
+        # 📦 ONTO's graph procedures are the pinned copy under taxolib/ (vendor.lock.json): no ONTO checkout, pin or root anywhere.
+        for retired in ("report-onto-ref", "onto_commit", "repository: myon-bioinformatics/ONTO", "ONTO_ROOT", "path: ONTO"):
+            self.assertNotIn(retired, workflow)
+            self.assertNotIn(retired, script)
+        self.assertNotIn("onto_commit", (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        # 🔁 Only the sentinel's gate sources follow main (inside the shared action).
         self.assertNotIn("ref: main", workflow)
         self.assertEqual(workflow.count("uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main"), 2)
-        self.assertIn("ref: ${{ steps.report-inputs.outputs.onto_commit }}\n          path: ONTO\n", workflow)
         self.assertNotIn("OTL_REPORT_COMMIT", workflow)
         self.assertNotIn("repository: myon-bioinformatics/OnTautoLogy", workflow)
         self.assertNotIn(".github/workflows/ci.yml", script)
@@ -137,7 +143,7 @@ class RegenerationContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             manifest = root / "pyproject.toml"
-            for repository, key in (("OnTautoLogy", "otl_commit"), ("ONTO", "onto_commit")):
+            for repository, key in (("OnTautoLogy", "otl_commit"),):
                 for pin in ("a" * 40, "main", "a" * 39, "A" * 40):
                     with self.subTest(repository=repository, pin=pin):
                         manifest.write_text('[tool.taxontoy.reports]\n' + key + ' = "' + pin + '"\n',
@@ -150,27 +156,8 @@ class RegenerationContractTests(unittest.TestCase):
                 manifest.write_text("[project]\nname = 'fixture'\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "missing"):
                     ci_checks._report_commit(root, repository)
-
-    def test_onto_ref_uses_manifest(self):
-        import contextlib
-        import io
-        import tempfile
-        from unittest.mock import patch
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            pin = "b" * 40
-            (root / "pyproject.toml").write_text(
-                '[tool.taxontoy.reports]\nonto_commit = "' + pin + '"\n', encoding="utf-8")
-            out = io.StringIO()
-            with patch.object(ci_checks, "ROOT", root), contextlib.redirect_stdout(out):
-                self.assertEqual(ci_checks.main(["report-onto-ref"]), 0)
-            self.assertEqual(out.getvalue(), "onto_commit=" + pin + "\n")
-            output = root / "outputs"
-            output.write_text("previous=value\n", encoding="utf-8")
-            with patch.object(ci_checks, "ROOT", root):
-                self.assertEqual(ci_checks.main(["report-onto-ref", "--github-output", str(output)]), 0)
-            self.assertEqual(output.read_text(encoding="utf-8"), "previous=value\nonto_commit=" + pin + "\n")
+            with self.assertRaises(KeyError):   # ONTO is a pinned copy now, not a report checkout
+                ci_checks._report_commit(root, "ONTO")
 
     def test_report_checkout_pins_real_git_and_cleans_failed_or_temporary_checkout(self):
         import subprocess
@@ -192,13 +179,11 @@ class RegenerationContractTests(unittest.TestCase):
                 "commit", "-qm", "frozen input")
             commit = git("rev-parse", "HEAD")
             (root / "pyproject.toml").write_text(
-                '[tool.taxontoy.reports]\notl_commit = "' + commit + '"\nonto_commit = "' + commit + '"\n', encoding="utf-8")
+                '[tool.taxontoy.reports]\notl_commit = "' + commit + '"\n', encoding="utf-8")
 
             with ci_checks._report_checkout(root, source, "OnTautoLogy") as checkout:
                 self.assertEqual(checkout, source)
             self.assertTrue(source.exists())
-            with ci_checks._report_checkout(root, source, "ONTO") as checkout:
-                self.assertEqual(checkout, source)
             (source / "input.json").write_text("changed\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not clean"):
                 with ci_checks._report_checkout(root, source, "OnTautoLogy"):
@@ -217,25 +202,20 @@ class RegenerationContractTests(unittest.TestCase):
                 with ci_checks._report_checkout(root, source, "OnTautoLogy"):
                     self.fail("wrong revision accepted")
             with self.assertRaisesRegex(ValueError, "declared commit"):
-                ci_checks.cmd_regenerate(root, onto_dir=source)
+                ci_checks.cmd_regenerate(root, otl_dir=source)
             self.assertFalse((root / "build").exists())
 
             # Supply the frozen commit from a real local Git repository, without network.
             target = root / "otl"
             execute = cli_args.run_command
             def local_fetch(command, **kwargs):
-                args = [str(source) if arg in ("https://github.com/myon-bioinformatics/OnTautoLogy",
-                                          "https://github.com/myon-bioinformatics/ONTO")
-                        else arg for arg in command.argv]
+                args = [str(source) if arg == "https://github.com/myon-bioinformatics/OnTautoLogy" else arg for arg in command.argv]
                 return execute(cli_args.Command(args), **kwargs)
 
             with patch.object(cli_args, "run_command", side_effect=local_fetch):
                 with ci_checks._report_checkout(root, target, "OnTautoLogy") as checkout:
                     self.assertEqual((checkout / "input.json").read_text(encoding="utf-8"), "{}\n")
             self.assertFalse(target.exists())
-            with patch.object(cli_args, "run_command", side_effect=local_fetch):
-                with ci_checks._report_checkout(root, target, "ONTO") as checkout:
-                    self.assertEqual((checkout / "input.json").read_text(encoding="utf-8"), "{}\n")
             self.assertFalse(target.exists())
             with patch.object(cli_args, "run_command",
                               side_effect=subprocess.CalledProcessError(1, ["git", "fetch"])):

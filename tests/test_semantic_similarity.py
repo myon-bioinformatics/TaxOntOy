@@ -4,16 +4,12 @@ from __future__ import annotations
 import math
 import unittest
 
-import taxontoy
 from taxolib.semantic_similarity import semantic_similarity
 
 
 class SemanticSimilarityTests(unittest.TestCase):
     def make_graph(self, nodes, edges):
-        root = taxontoy._onto_root(None)
-        taxontoy.onto_path.verify_origin(root, ("onto",), taxontoy.onto_path.ONTO_ENV)
-        from onto import Graph
-        taxontoy._load_onto_module(root, "graph_algorithms", ("common_ancestors",))
+        from onto import Graph  # ONTO's typed graph, pinned beside the tests (tests/onto.py)
         graph = Graph()
         for node in nodes:
             graph.add(node, "Concept")
