@@ -155,6 +155,61 @@ class CliResolutionTests(unittest.TestCase):
                 self.assertNotIn("Traceback", result.stderr)
 
 
+class InstalledLayoutTests(unittest.TestCase):
+    """📦 What the wheel installs: taxontoy.py and taxolib/ in site-packages, everything else under PREFIX/share/taxontoy."""
+
+    def test_an_installed_copy_finds_its_files_under_share(self):
+        import sys
+        import tomllib
+
+        declared = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["setuptools"]["data-files"]
+        with tempfile.TemporaryDirectory() as tmp:
+            site, prefix, work = Path(tmp) / "site-packages", Path(tmp) / "prefix", Path(tmp) / "work"
+            site.mkdir()
+            work.mkdir()
+            shutil.copy(ROOT / "taxontoy.py", site / "taxontoy.py")
+            shutil.copytree(ROOT / "taxolib", site / "taxolib", ignore=shutil.ignore_patterns("__pycache__"))
+            tracked = set(branchcov.cli_args.run_command(branchcov.cli_args.Command(["git", "ls-files"]), cwd=ROOT, encoding="utf-8").stdout.split())
+            for target, sources in declared.items():      # exactly what pyproject.toml tells setuptools to place
+                self.assertFalse(tracked and set(sources) - tracked, target)   # a clean CI checkout has every declared file
+                self.assertTrue(target == "share/taxontoy" or target.startswith("share/taxontoy/"), target)
+                (prefix / target).mkdir(parents=True, exist_ok=True)
+                for source in sources:
+                    self.assertEqual(Path(target).relative_to("share/taxontoy") / Path(source).name, Path(source), source)
+                    shutil.copy(ROOT / source, prefix / target / Path(source).name)
+            write_json(work, "structure.json", STRUCTURE)
+            launch = ("import os, runpy, sys\nsys.prefix = sys.argv.pop(1)\nsys.argv[0] = sys.argv.pop(1)\n"
+                      "sys.path.insert(0, os.path.dirname(sys.argv[0]))\n"
+                      "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+
+            def installed(*args):
+                return branchcov.cli_args.run_command(branchcov.cli_args.Command(
+                    [sys.executable, "-S", "-c", launch, str(prefix), str(site / "taxontoy.py"), *args]),
+                    cwd=work, encoding="utf-8", env=_cleared_env())
+
+            validated = installed("validate", "--json")
+            self.assertEqual(validated.returncode, 0, validated.stderr)
+            report = json.loads(validated.stdout)
+            self.assertTrue(report["ok"])
+            self.assertEqual(Path(report["inputs"][0]["path"]), (prefix / "share/taxontoy/otl-relations.toon").resolve())
+            for args in (["structure", "structure.json"], ["properties", "--format", "json"], ["graph", "--format", "json"]):
+                with self.subTest(args=args):
+                    result = installed(*args)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    json.loads(result.stdout)
+            # Without the share/ tree the same copy cannot even read its table: the declaration is what makes it run.
+            shutil.rmtree(prefix / "share")
+            self.assertNotEqual(installed("validate", "--json").returncode, 0)
+
+    def test_a_checkout_reads_its_files_in_place(self):
+        from taxolib import shipped
+
+        self.assertEqual(shipped("vendor/cli_args.py"), ROOT / "vendor/cli_args.py")
+        self.assertEqual(shipped("otl-relations.toon"), ROOT / "otl-relations.toon")
+        import sys
+        self.assertEqual(shipped("no/such/file"), Path(sys.prefix) / "share/taxontoy/no/such/file")
+
+
 class ConftestTests(unittest.TestCase):
     def test_conftest_only_keeps_report_inputs_out_of_collection(self):
         namespace = {}

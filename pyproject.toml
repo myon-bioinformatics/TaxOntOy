@@ -24,6 +24,16 @@ packages = ["taxolib"]
 [tool.setuptools.package-data]
 taxolib = ["ONTO-LICENSE", "emoji-moods.toon", "math-notation.toon"]
 
+# 📦 An installed distribution (olnm's pinned route) finds these under share/taxontoy/ (taxolib.shipped); a checkout reads them in place.
+[tool.setuptools.data-files]
+"share/taxontoy" = ["otl-relations.toon"]
+"share/taxontoy/fixtures/repos" = ["fixtures/repos/graph.json", "fixtures/repos/manifest.toon"]
+"share/taxontoy/fixtures/repos/sources/aoi" = ["fixtures/repos/sources/aoi/aoi.py", "fixtures/repos/sources/aoi/blueprobe-vendor.lock.json", "fixtures/repos/sources/aoi/child-heads.json", "fixtures/repos/sources/aoi/dragowing-vendor.lock.json", "fixtures/repos/sources/aoi/nagoyaction-vendor.lock.json", "fixtures/repos/sources/aoi/pythdragoras-vendor.lock.json", "fixtures/repos/sources/aoi/queryu-vendor.lock.json", "fixtures/repos/sources/aoi/sakanalytics-vendor.lock.json", "fixtures/repos/sources/aoi/vendor.lock.json"]
+"share/taxontoy/fixtures/repos/sources/ontautology" = ["fixtures/repos/sources/ontautology/ci.yml", "fixtures/repos/sources/ontautology/pages.yml", "fixtures/repos/sources/ontautology/wave-relations.yml"]
+"share/taxontoy/fixtures/repos/sources/topontology" = ["fixtures/repos/sources/topontology/ci.yml"]
+"share/taxontoy/vendor" = ["vendor/cli_args.py", "vendor/cli_args-LICENSE", "vendor/json_structure.py", "vendor/Ironmate-LICENSE"]
+"share/taxontoy/vendor/toon_format" = ["vendor/toon_format/__init__.py", "vendor/toon_format/_api.py", "vendor/toon_format/_decoder.py", "vendor/toon_format/_encoder.py", "vendor/toon_format/_errors.py", "vendor/toon_format/_text.py", "vendor/toon_format/LICENSE"]
+
 [tool.taxontoy.reports]
 # Immutable input for the committed coverage and ranking reports, not a moving vendor.
 # ONTO's graph procedures are the pinned copy under taxolib/ (vendor.lock.json); each report records its sha256.
