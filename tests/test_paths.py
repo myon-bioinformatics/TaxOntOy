@@ -169,7 +169,9 @@ class InstalledLayoutTests(unittest.TestCase):
             work.mkdir()
             shutil.copy(ROOT / "taxontoy.py", site / "taxontoy.py")
             shutil.copytree(ROOT / "taxolib", site / "taxolib", ignore=shutil.ignore_patterns("__pycache__"))
+            tracked = set(branchcov.cli_args.run_command(branchcov.cli_args.Command(["git", "ls-files"]), cwd=ROOT, encoding="utf-8").stdout.split())
             for target, sources in declared.items():      # exactly what pyproject.toml tells setuptools to place
+                self.assertFalse(tracked and set(sources) - tracked, target)   # a clean CI checkout has every declared file
                 self.assertTrue(target == "share/taxontoy" or target.startswith("share/taxontoy/"), target)
                 (prefix / target).mkdir(parents=True, exist_ok=True)
                 for source in sources:
