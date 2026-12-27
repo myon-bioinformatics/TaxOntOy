@@ -133,6 +133,7 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertEqual(verdict("🔥 鎮める"), ("other", ["switch.warm", "world.heat"], "kind.heat", None))  # another meaning under one emoji
         self.assertEqual(verdict("📋 予定"), ("other", [], "kind.list", None))
         self.assertEqual(verdict("🪜 手順"), ("other", ["switch.steps"], None, None))                       # a sign's emoji with no kind written
+        self.assertEqual(verdict("🪜 手順", "world"), ("none", [], None, None))                             # in one area, another area's emoji is nobody's
         self.assertEqual(verdict("🦖 恐竜"), ("none", [], None, None))                                      # nobody's emoji
         self.assertEqual(verdict("保存"), ("none", [], None, None))                                         # no emoji
         self.assertEqual(emoji_signs.kind_of("🔥", table), {"name": "kind.heat", "emoji": "🔥", "word": "熱", "cues": ["熱", "温", "火", "heat"]})

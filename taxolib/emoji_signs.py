@@ -294,7 +294,7 @@ def judge(shown, document, area=None, said=""):
     ``same``: it is a sign (``names``: the sign, or the signs of several areas). ``kin``: its emoji has a broad meaning and
     one of that kind's words is in the text or in ``said`` (what the control is called): ``kind`` and ``cue`` say which.
     ``other``: the emoji is a sign's or a kind's and the words are neither: another meaning under one emoji. ``none``: no
-    sign or kind has its emoji, or it shows none.
+    sign (of ``area`` when given) or kind has its emoji, or it shows none.
     """
     if not isinstance(shown, str) or not shown.strip() or not isinstance(said, str):
         raise ValueError("a text to judge is nonempty, and what it is called is text")
@@ -314,7 +314,7 @@ def judge(shown, document, area=None, said=""):
         cue = next((word for word in broad["cues"] if _fold(word) in heard), None)
         if cue is not None:
             return {"verdict": "kin", "names": [], "kind": broad["name"], "cue": cue}
-    known = read(emoji, document) or broad
+    known = read(emoji, document, area) or broad           # in one area, another area's emoji is nobody's
     return {"verdict": "other" if known else "none", "names": read(emoji, document, area), "kind": broad["name"] if broad else None, "cue": None}
 
 
