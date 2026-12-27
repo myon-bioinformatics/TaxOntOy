@@ -8,7 +8,7 @@
 
 📜 表の原本は TOON です。`taxontoy` は Ironmate の `parse_json_or_toon`（`vendor/json_structure.py`、TOON コーデックは `vendor/toon_format/`、どちらも `vendor.lock.json` で固定）で読むので、引数や標準入力に渡す表は TOON でも JSON でもかまいません。
 
-<img src="https://myon-bioinformatics.github.io/TaxOntOy/favicon.png" alt="" width="32" height="32"> [ファビコン（32 × 32）](https://myon-bioinformatics.github.io/TaxOntOy/favicon.png)
+<img src="https://myon-bioinformatics.github.io/TaxOntOy/favicon.png" alt="" width="32" height="32"> [ファビコン（32 × 32 px）](https://myon-bioinformatics.github.io/TaxOntOy/favicon.png)
 
 [![OnTautoLogy のグラフの関係名を TaxOntOy の分類表で意味クラスに対応づけ、TopOntoLogy で分類ごとの構造を調べる流れ](docs/assets/repository-concept.jpg)](docs/assets/repository-concept.jpg)
 
