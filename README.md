@@ -259,6 +259,28 @@ emoji_signs.misused(["🔥 熱波", "🔥 先に温める"], table)   # 🔥 を
 - `shared` と `misused` は使い回しの一覧です。`misused` は、表にある絵文字を別の言葉に付けている表示を、もとのしるしの名前と一緒に返します。
 - どのページにどのボタンがあるか、どう描くかは、描く側（PySaiyanWeBoo など）と各ページの担当です。ここは対応と検査だけを持ちます。
 
+### 同じ絵文字を別の意味でも使うとき（自前の絵）
+
+絵文字は数が少ないので、意味が増えると同じ絵文字に寄ります。そのときは、区分を分けたうえで、絵文字を持ち続けるしるしを 1 つに決め、ほかのしるしには自前の小さな絵を書きます。
+
+- **絵文字を持ち続けるしるし**: 表で最初に出てくるものです。区分は優先する順に書き、先に絵文字を使っていた仮想ワールド（`world`）を先頭に置いています。🔥 は `world.fire`、🧭 は `world.radar`、🔗 は `world.resonance` が持ちます。
+- **ほかのしるしの絵**: `icons` の下に、同じ名前で 1 行で書きます。色（`rrggbb`）を並べ、`|` で区切って 8〜16 行の点を書きます。`.` は空き、`1` は 1 つ目の色です。
+
+```toon
+icons:
+  switch:
+    warm: f97316 fde047|...1....|..11....|..111.1.|.11211..|.112211.|.122221.|.112211.|..1111..
+```
+
+```python
+emoji_signs.keeper("🔥", table)                 # "world.fire"（この絵文字を持ち続けるしるし）
+emoji_signs.keeps_emoji("switch.warm", table)   # False（絵文字ではなく自前の絵を出す）
+emoji_signs.icon("switch.warm", table)          # ドット絵（ironmate-pixel-grid/1）。絵がなければ None
+emoji_signs.confusable(table)                   # 絵文字を共有していて絵もないしるし（いまは {}）
+```
+
+`icon` が返すのは Ironmate のドット絵の形（`width`・`height`・`colors`・`pixels`）なので、PySaiyanWeBoo の `pswlib.pixel_grid.pixel_grid_svg` でそのまま SVG になります。同じ絵を 2 つのしるしに使うことはできないので、絵どうしは形か色で必ず見分けがつきます。
+
 ## ∑ 数式の記号の表記表
 
 `taxolib/math-notation.toon` は、数式を読む・書く全リポジトリが共有する対応表です（TOON、`taxontoy-math-notation/1`）。
