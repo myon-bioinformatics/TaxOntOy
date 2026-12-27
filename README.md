@@ -260,6 +260,20 @@ emoji_signs.misused(["🔥 熱波", "🔥 先に温める"], table)   # 🔥 を
 - 同じ意味の別の言い方は ` | ` で並べます（`run: ▶ 実行 | 再生 | 計算`、英語も同じ数だけでなくてよい）。表示に使うのは最初の言葉で、どの言葉からも同じ名前に戻れます。
 - どのページにどのボタンがあるか、どう描くかは、描く側（PySaiyanWeBoo など）と各ページの担当です。ここは対応と検査だけを持ちます。
 
+### 絵は SVG の形でもよい（ドットにこだわらない）
+
+`icons` の値は 2 通り書けます。ドットの絵（色と行）か、SVG の形（`svg`、枠の大きさ、色、パスの `d`）です。
+
+```toon
+icons:
+  switch:
+    warm: svg 24 2563eb M12.5383 4.29449C…Z
+credits:
+  fluent: icons written as svg are from microsoft/fluentui-system-icons (24 regular, …), MIT License, …
+```
+
+`icon("switch.warm", table)` は `{"schema": "taxontoy-icon-path/1", "size": 24, "fill": "#2563eb", "d": "…"}` を返します（ドットの絵はこれまでどおり `ironmate-pixel-grid/1`）。いまの SVG の形は Microsoft の Fluent UI System Icons（MIT）から取り、色だけこちらで決めています。出どころとライセンスは表の `credits` に書き、ライセンス全文は `taxolib/fluentui-system-icons-LICENSE` に置いています。表を取り込むリポジトリは、このライセンスも一緒に取り込んでください。
+
 ### 見出しや題も、例外にせず関係で判断する
 
 ボタンの名前は決まった言葉ですが、見出しは題なので毎回違います。「📋 顔の項目と選べるもの」の 📋 は「これは一覧です」という意味です。そこで、絵文字ごとの広い意味を `kinds` に 1 つずつ書き、それを示す言葉を並べます。
