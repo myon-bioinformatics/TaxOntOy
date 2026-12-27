@@ -339,6 +339,8 @@ math_notation.symbols(table, "letter")["theta"]     # "θ"
 math_notation.scripts(table, "raised")["3"]          # "³"
 ```
 
+`graph` には、どの列が何かを1回だけ書いてあります。ONTO の `python onto.py build taxolib/math-notation.toon --format turtle` で、同じ表が知識グラフになります。
+
 ここが持つのは対応だけです。式の解析と描画（MathML・文字）は Ironmate の `ironlib/mathml.py` が、この表を固定 SHA の写しで読んで行います。記号を足すときはこの表に1行足します。
 
 ## 階層的・意味的類似度（共通祖先）
