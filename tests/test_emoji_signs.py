@@ -46,6 +46,17 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertIn({"kind": "narrower", "source": "kind.heat", "target": "switch.warm"}, graph)
         self.assertEqual({edge["kind"] for edge in graph}, {"narrower"})
         self.assertLessEqual({edge["target"] for edge in graph}, {f"{area}.{name}" for area, names in table["signs"].items() for name in names})
+        # 🕸️ the rows ONTO's table_graph reads: every sign once, only columns that are there, and the same broad meanings as edges
+        rows = emoji_signs.tables(table)
+        self.assertEqual([row["name"] for row in rows["signs"]], [f"{area}.{name}" for area, names in table["signs"].items() for name in names])
+        self.assertEqual([(row["kind"], row["name"]) for row in rows["signs"] if row["kind"]], [(edge["source"], edge["target"]) for edge in graph])
+        self.assertLessEqual({edge["target"] for edge in graph}, {row["name"] for row in rows["signs"]})
+        self.assertLessEqual({edge["source"] for edge in graph}, {row["name"] for row in rows["kinds"]})
+        for part, column in (("nodes", "id"), ("nodes", "name"), ("edges", "column")):
+            for place in rows["graph"][part]:
+                self.assertTrue(all(place[column] in row for row in rows[place["table"]]), place)
+        run = next(row for row in rows["signs"] if row["name"] == "action.run")
+        self.assertEqual((run["emoji"], run["word"], run["also"][0]), ("▶", "実行", "再生"))
         self.assertEqual(emoji_signs.confusable(table), {})                                   # every other sign that shares one has its own icon
         self.assertEqual(list(table["signs"])[0], "world")                                    # areas are in priority order
         for names in shared.values():
