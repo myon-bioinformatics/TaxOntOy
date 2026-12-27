@@ -7,6 +7,11 @@ import unittest
 
 from taxolib import emoji_signs
 
+def sign_alone(name, table):
+    """A sign whose emoji no other area uses."""
+    return all(name not in names for names in emoji_signs.shared(table).values())
+
+
 # 🧪 A small table in the committed table's shape: the round trip is tested without a TOON codec. 🔥 is in two areas on purpose.
 TABLE = {"schema": emoji_signs.SCHEMA,
          "signs": {"switch": {"warm": "🔥 先に温める", "steps": "🪜 途中式"}, "header": {"settings": "⚙️ 全体設定"}, "world": {"heat": "🔥 熱波"}},
@@ -22,7 +27,16 @@ class EmojiSignsTests(unittest.TestCase):
         import toon_format
         table = emoji_signs.table(toon_format.decode)
         self.assertEqual(toon_format.encode(table) + "\n", emoji_signs.SOURCE.read_text(encoding="utf-8"))   # canonical TOON
-        self.assertEqual(emoji_signs.shared(table), {})                    # no emoji is reused across the committed areas
+        shared = emoji_signs.shared(table)
+        self.assertEqual({emoji: names[0] for emoji, names in shared.items()},                 # 🪐 the virtual world took these first, so it keeps them
+                         {"🔥": "world.fire", "🧭": "world.radar", "🔗": "world.resonance", "⚖️": "tool.judge"})
+        self.assertEqual(emoji_signs.confusable(table), {})                                   # every other sign that shares one has its own icon
+        self.assertEqual(list(table["signs"])[0], "world")                                    # areas are in priority order
+        for names in shared.values():
+            self.assertTrue(emoji_signs.keeps_emoji(names[0], table))
+            icons = [emoji_signs.icon(name, table) for name in names[1:]]
+            self.assertTrue(all(icons) and not any(emoji_signs.keeps_emoji(name, table) for name in names[1:]))
+            self.assertEqual(len({str((grid["colors"], grid["pixels"])) for grid in icons}), len(icons))   # told apart by shape or colour
         count = 0
         for area, names in table["signs"].items():
             for short in names:
@@ -33,7 +47,8 @@ class EmojiSignsTests(unittest.TestCase):
                         for lang in ("ja", "en"):
                             shown = emoji_signs.show(name, table, labels, lang)
                             self.assertEqual(emoji_signs.name_of(shown, table, area), name)      # name → shown → name, in its area
-                            self.assertEqual(emoji_signs.name_of(shown, table), name)            # and with no area, while none is shared
+                            if emoji_signs.keeps_emoji(name, table) and labels != "emoji" or sign_alone(name, table):
+                                self.assertEqual(emoji_signs.name_of(shown, table), name)        # and with no area, where its words settle it or no one shares it
         self.assertGreaterEqual(count, 30)
         self.assertEqual(emoji_signs.sign("switch.warm", table),
                          {"name": "switch.warm", "area": "switch", "emoji": "🔥", "word": "先に温める", "en": "Warm up ahead"})
@@ -72,6 +87,32 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertEqual(emoji_signs.misused(["🔥 熱波"], TABLE, "switch"), [{"text": "🔥 熱波", "emoji": "🔥", "names": ["switch.warm"]}])   # another area's sign
         self.assertEqual(emoji_signs.misused(["🔥 熱波"], TABLE, "world"), [])
 
+    def test_a_shared_emoji_has_a_keeper_and_the_others_have_icons(self):
+        flame = "f97316 fde047|...1....|..11....|..111.1.|.11211..|.112211.|.122221.|.112211.|..1111.."
+        self.assertEqual(emoji_signs.keeper("🔥", TABLE), "switch.warm")                        # the first in the table keeps it
+        self.assertTrue(emoji_signs.keeps_emoji("switch.warm", TABLE) and emoji_signs.keeps_emoji("switch.steps", TABLE))
+        self.assertFalse(emoji_signs.keeps_emoji("world.heat", TABLE))
+        self.assertEqual(emoji_signs.confusable(TABLE), {"🔥": ["world.heat"]})                 # shares 🔥 and has nothing of its own
+        self.assertIsNone(emoji_signs.icon("world.heat", TABLE))
+        drawn = {**copy.deepcopy(TABLE), "icons": {"world": {"heat": flame}}}
+        self.assertEqual(emoji_signs.validate(drawn), [])
+        self.assertEqual(emoji_signs.confusable(drawn), {})
+        grid = emoji_signs.icon("world.heat", drawn)
+        self.assertEqual((grid["schema"], grid["width"], grid["height"], grid["colors"]), (emoji_signs.GRID, 8, 8, ["#00000000", "#f97316ff", "#fde047ff"]))
+        self.assertEqual(grid["pixels"][0], [0, 0, 0, 1, 0, 0, 0, 0])
+        self.assertEqual(grid["pixels"][5], [0, 1, 2, 2, 2, 2, 1, 0])
+        for bad in ("🦖", "", None, "warm"):
+            with self.subTest(emoji=bad):
+                with self.assertRaises(ValueError):
+                    emoji_signs.keeper(bad, TABLE)
+        for value, error in ((flame.replace("|..1111..", ""), "is its colours"), ("f97316|" + "|".join(["2......."] * 8), "is its colours"),    # not square; a colour it has not
+                             ("f97316 fde047|" + "|".join(["1......."] * 8), "is its colours"), ("F97316|" + "|".join(["1......."] * 8), "is its colours")):   # an unused colour; upper case
+            broken = {**copy.deepcopy(TABLE), "icons": {"world": {"heat": value}}}
+            self.assertTrue(any(error in line for line in emoji_signs.validate(broken)), value)
+        twice = {**copy.deepcopy(TABLE), "icons": {"world": {"heat": flame}, "switch": {"warm": flame}}}
+        self.assertEqual(emoji_signs.validate(twice), ["icons.switch.warm repeats the icon of world.heat"])
+        self.assertEqual(emoji_signs.validate({**copy.deepcopy(TABLE), "icons": {"world": {"cold": flame}}}), ["icons.world.cold has no signs.world.cold"])
+
     def test_an_unsound_table_says_where(self):
         def broken(change):
             table = copy.deepcopy(TABLE)
@@ -88,8 +129,8 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertEqual(broken(lambda t: t["en"]["switch"].pop("steps")), ["en.switch has the names of signs.switch, in the same order"])
         self.assertEqual(broken(lambda t: t["en"].update(extra={"a": "A"})), ["en.extra has no signs.extra"])
         self.assertEqual(broken(lambda t: t["signs"].update(Bad={"a": "🧊 A"})), ["signs.Bad is a lower-case area with at least one name"])
-        self.assertEqual(broken(lambda t: t.update(schema="other")), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en"])
-        self.assertEqual(emoji_signs.validate([]), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en"])
+        self.assertEqual(broken(lambda t: t.update(schema="other")), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons)"])
+        self.assertEqual(emoji_signs.validate([]), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons)"])
 
 
 if __name__ == "__main__":
