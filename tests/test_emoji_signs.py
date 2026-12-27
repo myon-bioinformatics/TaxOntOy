@@ -220,8 +220,8 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertEqual(broken(lambda t: t["en"]["switch"].pop("steps")), ["en.switch has the names of signs.switch, in the same order"])
         self.assertEqual(broken(lambda t: t["en"].update(extra={"a": "A"})), ["en.extra has no signs.extra"])
         self.assertEqual(broken(lambda t: t["signs"].update(Bad={"a": "🧊 A"})), ["signs.Bad is a lower-case area with at least one name"])
-        self.assertEqual(broken(lambda t: t.update(schema="other")), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds, credits)"])
-        self.assertEqual(emoji_signs.validate([]), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds, credits)"])
+        self.assertEqual(broken(lambda t: t.update(schema="other")), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds, credits, graph)"])
+        self.assertEqual(emoji_signs.validate([]), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds, credits, graph)"])
 
 
 if __name__ == "__main__":

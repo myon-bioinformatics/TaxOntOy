@@ -104,7 +104,7 @@ def validate(document):
     """The errors of an emoji-signs document, in reading order; an empty list means it is sound."""
     if not isinstance(document, dict) or not {"schema", "signs", "en"} <= set(document) <= {"schema", "graph", "signs", "en", "icons", "kinds", "credits"} \
             or document.get("schema") != SCHEMA:
-        return [f"the document has schema {SCHEMA!r}, signs and en (and icons, kinds, credits, and graph, which says what the columns of tables() are to a knowledge graph)"]
+        return [f"the document has schema {SCHEMA!r}, signs and en (and icons, kinds, credits, graph)"]
     signs, english = document["signs"], document["en"]
     if not isinstance(signs, dict) or not signs or not isinstance(english, dict) or not isinstance(document.get("icons", {}), dict) \
             or not isinstance(document.get("kinds", {}), dict):
