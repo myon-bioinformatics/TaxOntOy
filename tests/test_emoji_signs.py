@@ -34,6 +34,13 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertEqual(emoji_signs.name_of("再生", table), "action.run")                      # another word for the same thing reads back to it
         self.assertEqual(emoji_signs.name_of("▶ Play", table, "action"), "action.run")
         self.assertEqual(emoji_signs.show("action.run", table, "both"), "▶ 実行")              # and the first word is the one shown
+        # 🧬 a title is judged by its emoji's broad meaning, and the relations are a graph a walker can read
+        self.assertEqual(emoji_signs.judge("📋 顔の項目と選べるもの", table)["verdict"], "kin")
+        self.assertEqual(emoji_signs.judge("⚖️ 体重", table)["verdict"], "other")
+        graph = emoji_signs.edges(table)
+        self.assertIn({"kind": "narrower", "source": "kind.heat", "target": "switch.warm"}, graph)
+        self.assertEqual({edge["kind"] for edge in graph}, {"narrower"})
+        self.assertLessEqual({edge["target"] for edge in graph}, {f"{area}.{name}" for area, names in table["signs"].items() for name in names})
         self.assertEqual(emoji_signs.confusable(table), {})                                   # every other sign that shares one has its own icon
         self.assertEqual(list(table["signs"])[0], "world")                                    # areas are in priority order
         for names in shared.values():
@@ -107,6 +114,41 @@ class EmojiSignsTests(unittest.TestCase):
             table["signs"]["switch"]["warm"] = bad
             self.assertEqual(emoji_signs.validate(table), ["signs.switch.warm is one emoji, a space and its words"], bad)
 
+    def test_a_shown_text_is_judged_by_a_written_relation_not_excepted(self):
+        table = {**copy.deepcopy(TABLE), "kinds": {"heat": "🔥 熱 | 温 | 火 | heat", "list": "📋 一覧 | 項目 | list"}}
+        self.assertEqual(emoji_signs.validate(table), [])
+        self.assertEqual(emoji_signs.VERDICTS, ("same", "kin", "other", "none"))
+
+        def verdict(shown, area=None, said=""):
+            found = emoji_signs.judge(shown, table, area, said)
+            return found["verdict"], found["names"], found["kind"], found["cue"]
+
+        self.assertEqual(verdict("🔥 先に温める"), ("same", ["switch.warm"], "kind.heat", None))            # a sign
+        self.assertEqual(verdict("🔥"), ("same", ["switch.warm", "world.heat"], "kind.heat", None))         # several areas' sign
+        self.assertEqual(verdict("🔥", "switch"), ("same", ["switch.warm"], "kind.heat", None))
+        self.assertEqual(verdict("🔥", None, "熱波"), ("same", ["world.heat"], "kind.heat", None))          # what it is called settles it
+        self.assertEqual(verdict("🔥 はじめの温度"), ("kin", [], "kind.heat", "温"))                        # a title of its emoji's kind
+        self.assertEqual(verdict("🔥", None, "Heat map"), ("kin", [], "kind.heat", "heat"))                 # the word is in what it is called
+        self.assertEqual(verdict("📋 顔の項目と選べるもの"), ("kin", [], "kind.list", "項目"))              # a kind with no sign of its own
+        self.assertEqual(verdict("🔥 鎮める"), ("other", ["switch.warm", "world.heat"], "kind.heat", None))  # another meaning under one emoji
+        self.assertEqual(verdict("📋 予定"), ("other", [], "kind.list", None))
+        self.assertEqual(verdict("🪜 手順"), ("other", ["switch.steps"], None, None))                       # a sign's emoji with no kind written
+        self.assertEqual(verdict("🦖 恐竜"), ("none", [], None, None))                                      # nobody's emoji
+        self.assertEqual(verdict("保存"), ("none", [], None, None))                                         # no emoji
+        self.assertEqual(emoji_signs.kind_of("🔥", table), {"name": "kind.heat", "emoji": "🔥", "word": "熱", "cues": ["熱", "温", "火", "heat"]})
+        self.assertIsNone(emoji_signs.kind_of("🪜", table))
+        self.assertEqual(emoji_signs.edges(table), [{"kind": "narrower", "source": "kind.heat", "target": "switch.warm"},
+                                                    {"kind": "narrower", "source": "kind.heat", "target": "world.heat"}])
+        for bad in (("", table), ("  ", table), (None, table), ("🔥", table, None, 3)):
+            with self.assertRaises(ValueError):
+                emoji_signs.judge(*bad)
+        self.assertEqual(emoji_signs.validate({**table, "kinds": {"heat": "🔥 熱", "fire": "🔥 火"}}), ["kinds.fire repeats the emoji of kinds.heat"])
+        self.assertEqual(emoji_signs.validate({**table, "kinds": {"heat": "🔥 熱 | 熱"}}), ["kinds.heat repeats a word"])
+        self.assertEqual(emoji_signs.validate({**table, "kinds": {"Heat": "🔥 熱"}}),
+                         ["kinds.Heat is a lower-case name with one emoji, a space and the words that show it"])
+        self.assertEqual(emoji_signs.validate({**table, "kinds": {"heat": "熱"}}),
+                         ["kinds.heat is a lower-case name with one emoji, a space and the words that show it"])
+
     def test_a_shared_emoji_has_a_keeper_and_the_others_have_icons(self):
         flame = "f97316 fde047|...1....|..11....|..111.1.|.11211..|.112211.|.122221.|.112211.|..1111.."
         self.assertEqual(emoji_signs.keeper("🔥", TABLE), "switch.warm")                        # the first in the table keeps it
@@ -149,8 +191,8 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertEqual(broken(lambda t: t["en"]["switch"].pop("steps")), ["en.switch has the names of signs.switch, in the same order"])
         self.assertEqual(broken(lambda t: t["en"].update(extra={"a": "A"})), ["en.extra has no signs.extra"])
         self.assertEqual(broken(lambda t: t["signs"].update(Bad={"a": "🧊 A"})), ["signs.Bad is a lower-case area with at least one name"])
-        self.assertEqual(broken(lambda t: t.update(schema="other")), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons)"])
-        self.assertEqual(emoji_signs.validate([]), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons)"])
+        self.assertEqual(broken(lambda t: t.update(schema="other")), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds)"])
+        self.assertEqual(emoji_signs.validate([]), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds)"])
 
 
 if __name__ == "__main__":
