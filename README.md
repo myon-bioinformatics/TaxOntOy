@@ -223,6 +223,41 @@ emoji_moods.emoji_for("ファンサ", table)          # "😘"
 
 `lookup` は候補を一致のよい順に返します。一致は `exact`（同じ言葉）、`reading`（読みが同じ。カタカナはひらがなとして扱う）、`stem`（末尾のひらがなを除くと同じ）、`partial`（2文字以上で、どちらかがもう一方を含む）の4段階で、同じ段階の中は表の順です。1件は `{"emoji", "word", "kind", "match"}` で、`kind` は `feeling` か `scene` です。`emoji_for` は最初の1つを返し、どの顔にも結びつかない言葉は `ValueError` にします。`validate(document)` は表の誤り（絵文字の重複、読みがひらがなでない、言葉のない顔など）を一覧で返します。
 
+## 絵文字の意味を 1 つに決める（ボタン・状態のしるし）
+
+`taxolib/emoji-signs.toon` は、ボタンや状態に使う絵文字が何を表すかを 1 か所に書いた対応表です（TOON、`taxontoy-emoji-signs/1`）。書き方は「名前: 絵文字 言葉」で、区分（`header`・`switch`・`setting`・`state`・`action`）の下に並べます。英語の言葉は、同じ名前で `en` の下に書きます。
+
+```toon
+signs:
+  switch:
+    warm: 🔥 先に温める
+    steps: 🪜 途中式
+en:
+  switch:
+    warm: Warm up ahead
+    steps: Steps
+```
+
+しるしの名前は「区分.名前」（`switch.warm`）です。1 つの区分の中では、絵文字・日本語の言葉・英語の言葉はそれぞれ 1 つのしるしだけが使えます。だから、名前から表示へも、表示から名前へも行き来できます。
+
+```python
+import toon_format
+from taxolib import emoji_signs
+
+table = emoji_signs.table(toon_format.decode)              # 読んで検査した表
+emoji_signs.show("switch.warm", table)                     # "🔥"
+emoji_signs.show("switch.warm", table, "words", "en")      # "Warm up ahead"
+emoji_signs.show("switch.warm", table, "both")             # "🔥 先に温める"
+emoji_signs.name_of("🔥", table, "switch")                 # "switch.warm"（絵文字から）
+emoji_signs.name_of("Warm up ahead", table)                # "switch.warm"（言葉から）
+emoji_signs.shared(table)                                  # 複数の区分で使っている絵文字（いまは {}）
+emoji_signs.misused(["🔥 熱波", "🔥 先に温める"], table)   # 🔥 を別の言葉で使っている「🔥 熱波」だけ
+```
+
+- `show` は絵文字だけ（`emoji`）・言葉だけ（`words`）・両方（`both`）のどれを出すかを決めます。画面も端末もテストも、この 1 つの決まりを使えます。
+- `read` と `name_of` は、絵文字・言葉・「絵文字 言葉」のどれからでも名前を返します。同じ絵文字を複数の区分で使っているときは、区分を指定します。
+- `shared` と `misused` は使い回しの一覧です。`misused` は、表にある絵文字を別の言葉に付けている表示を、もとのしるしの名前と一緒に返します。
+- どのページにどのボタンがあるか、どう描くかは、描く側（PySaiyanWeBoo など）と各ページの担当です。ここは対応と検査だけを持ちます。
 
 ## ∑ 数式の記号の表記表
 
