@@ -27,8 +27,8 @@ SOURCE = Path(__file__).with_name("math-notation.toon")
 
 def validate(document):
     """The errors of a math-notation document, in reading order; an empty list means it is sound."""
-    if not isinstance(document, dict) or set(document) != {"schema", "symbols", "scripts"} or document.get("schema") != SCHEMA:
-        return [f"the document has schema {SCHEMA!r}, symbols and scripts"]
+    if not isinstance(document, dict) or set(document) - {"graph"} != {"schema", "symbols", "scripts"} or document.get("schema") != SCHEMA:
+        return [f"the document has schema {SCHEMA!r}, symbols and scripts (and graph, which says what its columns are to a knowledge graph)"]
     errors, names = [], set()
     for part, fields in (("symbols", {"name", "char", "kind"}), ("scripts", {"plain", "raised", "lowered"})):
         rows = document[part]

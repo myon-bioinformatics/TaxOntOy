@@ -28,6 +28,9 @@ class MathNotationTests(unittest.TestCase):
         import toon_format
         table = math_notation.table(toon_format.decode)
         self.assertEqual(toon_format.encode(table) + "\n", math_notation.SOURCE.read_text(encoding="utf-8"))   # canonical TOON
+        self.assertEqual({row["kind"] for row in table["symbols"]}, set(math_notation.KINDS))                       # 🕸️ graph: columns that are there
+        self.assertEqual([(row["table"], row.get("column")) for part in ("nodes", "edges") for row in table["graph"][part]],
+                         [("symbols", None), ("scripts", None), ("symbols", "kind")])
         names = math_notation.symbols(table)
         self.assertEqual((names["theta"], names["approx"], names["arctan"], names["left"]), ("θ", "≈", "arctan", ""))
         self.assertEqual({kind for kind in math_notation.KINDS if math_notation.symbols(table, kind)}, set(math_notation.KINDS))

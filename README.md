@@ -301,6 +301,8 @@ emoji_signs.edges(table)                                # [{"kind": "narrower", 
 
 `edges` は、広い意味からしるしへの関係をグラフの辺として返します。形は OnTautoLogy の `check`・`reach`・`why` がそのまま読めるものです（`why(edges, "switch.warm")` は `kind.heat` にたどり着きます）。たどるのは OnTautoLogy の担当で、ここは関係を書いて渡すだけです。手がかりの言葉を増やしすぎると何でも仲間になるので、1 つの意味につき数語に留めます。
 
+`tables` は、同じ表を行（しるしと広い意味）にして `graph:` と一緒に返します。ONTO の `table_graph(emoji_signs.tables(table))` で、しるし・絵文字・場所・広い意味の知識グラフになります。どの列が何かは `emoji-signs.toon` の先頭に1回だけ書いてあります。
+
 ### 同じ絵文字を別の意味でも使うとき（自前の絵）
 
 絵文字は数が少ないので、意味が増えると同じ絵文字に寄ります。そのときは、区分を分けたうえで、絵文字を持ち続けるしるしを 1 つに決め、ほかのしるしには自前の小さな絵を書きます。
@@ -338,6 +340,8 @@ table = math_notation.table(toon_format.decode)     # 読んで検査した表
 math_notation.symbols(table, "letter")["theta"]     # "θ"
 math_notation.scripts(table, "raised")["3"]          # "³"
 ```
+
+`graph` には、どの列が何かを1回だけ書いてあります。ONTO の `python onto.py build taxolib/math-notation.toon --format turtle` で、同じ表が知識グラフになります。
 
 ここが持つのは対応だけです。式の解析と描画（MathML・文字）は Ironmate の `ironlib/mathml.py` が、この表を固定 SHA の写しで読んで行います。記号を足すときはこの表に1行足します。
 
