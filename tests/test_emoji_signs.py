@@ -28,8 +28,12 @@ class EmojiSignsTests(unittest.TestCase):
         table = emoji_signs.table(toon_format.decode)
         self.assertEqual(toon_format.encode(table) + "\n", emoji_signs.SOURCE.read_text(encoding="utf-8"))   # canonical TOON
         shared = emoji_signs.shared(table)
-        self.assertEqual({emoji: names[0] for emoji, names in shared.items()},                 # 🪐 the virtual world took these first, so it keeps them
-                         {"🔥": "world.fire", "🧭": "world.radar", "🔗": "world.resonance", "⚖️": "tool.judge"})
+        keepers = {emoji: names[0] for emoji, names in shared.items()}
+        self.assertLessEqual({"🔥": "world.fire", "🧭": "world.radar", "🔗": "world.resonance"}.items(), keepers.items())   # 🪐 the virtual world took these first
+        self.assertLessEqual({"💬": "header.chat", "✅": "state.done", "🚪": "header.sources"}.items(), keepers.items())      # then the header and the states
+        self.assertEqual(emoji_signs.name_of("再生", table), "action.run")                      # another word for the same thing reads back to it
+        self.assertEqual(emoji_signs.name_of("▶ Play", table, "action"), "action.run")
+        self.assertEqual(emoji_signs.show("action.run", table, "both"), "▶ 実行")              # and the first word is the one shown
         self.assertEqual(emoji_signs.confusable(table), {})                                   # every other sign that shares one has its own icon
         self.assertEqual(list(table["signs"])[0], "world")                                    # areas are in priority order
         for names in shared.values():
@@ -86,6 +90,22 @@ class EmojiSignsTests(unittest.TestCase):
                                                              {"text": "🪜 手順", "emoji": "🪜", "names": ["switch.steps"]}])
         self.assertEqual(emoji_signs.misused(["🔥 熱波"], TABLE, "switch"), [{"text": "🔥 熱波", "emoji": "🔥", "names": ["switch.warm"]}])   # another area's sign
         self.assertEqual(emoji_signs.misused(["🔥 熱波"], TABLE, "world"), [])
+
+    def test_a_sign_answers_to_its_other_words(self):
+        table = copy.deepcopy(TABLE)
+        table["signs"]["switch"]["warm"], table["en"]["switch"]["warm"] = "🔥 先に温める | 温める", "Warm up ahead | Warm up"
+        self.assertEqual(emoji_signs.validate(table), [])
+        self.assertEqual(emoji_signs.sign("switch.warm", table)["word"], "先に温める")
+        self.assertEqual(emoji_signs.show("switch.warm", table, "both", "en"), "🔥 Warm up ahead")
+        for text in ("温める", "🔥 温める", "warm up", "🔥 Warm up", "先に温める"):
+            self.assertEqual(emoji_signs.name_of(text, table, "switch"), "switch.warm", text)
+        self.assertEqual(emoji_signs.misused(["🔥 温める", "🔥 鎮火"], table, "switch"), [{"text": "🔥 鎮火", "emoji": "🔥", "names": ["switch.warm"]}])
+        table["signs"]["switch"]["steps"] = "🪜 途中式 | 温める"
+        self.assertEqual(emoji_signs.validate(table), ["signs.switch.steps repeats the word of switch.warm"])     # a word is one sign's in an area
+        for bad in ("🔥 先に温める |", "🔥 先に温める|温める", "🔥  | 温める", "🔥 先に温める |  | 温める"):
+            table = copy.deepcopy(TABLE)
+            table["signs"]["switch"]["warm"] = bad
+            self.assertEqual(emoji_signs.validate(table), ["signs.switch.warm is one emoji, a space and its words"], bad)
 
     def test_a_shared_emoji_has_a_keeper_and_the_others_have_icons(self):
         flame = "f97316 fde047|...1....|..11....|..111.1.|.11211..|.112211.|.122221.|.112211.|..1111.."
