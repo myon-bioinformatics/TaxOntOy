@@ -27,6 +27,11 @@ class EmojiSignsTests(unittest.TestCase):
         import toon_format
         table = emoji_signs.table(toon_format.decode)
         self.assertEqual(toon_format.encode(table) + "\n", emoji_signs.SOURCE.read_text(encoding="utf-8"))   # canonical TOON
+        # 🧬 outlines are credited in the table, and the licence text ships beside it
+        outlines = [name for area, names in table["icons"].items() for name in names if emoji_signs.icon(f"{area}.{name}", table)["schema"] == emoji_signs.PATH]
+        self.assertGreaterEqual(len(outlines), 10)
+        self.assertIn("MIT License", table["credits"]["fluent"])
+        self.assertIn("Microsoft Corporation", (emoji_signs.SOURCE.parent / "fluentui-system-icons-LICENSE").read_text(encoding="utf-8"))
         shared = emoji_signs.shared(table)
         keepers = {emoji: names[0] for emoji, names in shared.items()}
         self.assertLessEqual({"🔥": "world.fire", "🧭": "world.radar", "🔗": "world.resonance"}.items(), keepers.items())   # 🪐 the virtual world took these first
@@ -47,7 +52,7 @@ class EmojiSignsTests(unittest.TestCase):
             self.assertTrue(emoji_signs.keeps_emoji(names[0], table))
             icons = [emoji_signs.icon(name, table) for name in names[1:]]
             self.assertTrue(all(icons) and not any(emoji_signs.keeps_emoji(name, table) for name in names[1:]))
-            self.assertEqual(len({str((grid["colors"], grid["pixels"])) for grid in icons}), len(icons))   # told apart by shape or colour
+            self.assertEqual(len({str(sorted(grid.items())) for grid in icons}), len(icons))   # told apart by shape or colour
         count = 0
         for area, names in table["signs"].items():
             for short in names:
@@ -150,6 +155,18 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertEqual(emoji_signs.validate({**table, "kinds": {"heat": "熱"}}),
                          ["kinds.heat is a lower-case name with one emoji, a space and the words that show it"])
 
+    def test_an_icon_is_an_outline_or_dots_and_says_whose_shape_it_is(self):
+        table = copy.deepcopy(TABLE)
+        table["icons"] = {"switch": {"warm": "svg 24 2563eb M2 2H22V22H2Z"}}
+        table["credits"] = {"fluent": "shapes from somebody, MIT"}
+        self.assertEqual(emoji_signs.validate(table), [])
+        self.assertEqual(emoji_signs.icon("switch.warm", table), {"schema": emoji_signs.PATH, "size": 24, "fill": "#2563eb", "d": "M2 2H22V22H2Z"})
+        wrong = "icons.switch.warm is its colours (rrggbb), then a square of 8 to 16 rows of . and 1-9 that uses each colour, or svg, a view box size, a colour and closed SVG path data"
+        for bad in ("svg 24 2563eb M2 2H22V22H2", "svg 24 blue M2 2Z", "svg 2563eb M2 2Z", 'svg 24 2563eb M2 2Z"/><script>', "svg 24 2563eb 2 2Z"):
+            with self.subTest(bad=bad):
+                self.assertEqual(emoji_signs.validate({**table, "icons": {"switch": {"warm": bad}}}), [wrong])
+        self.assertEqual(emoji_signs.validate({**table, "credits": {"fluent": " "}}), ["credits are names with whose work it is and under which licence"])
+
     def test_a_shared_emoji_has_a_keeper_and_the_others_have_icons(self):
         flame = "f97316 fde047|...1....|..11....|..111.1.|.11211..|.112211.|.122221.|.112211.|..1111.."
         self.assertEqual(emoji_signs.keeper("🔥", TABLE), "switch.warm")                        # the first in the table keeps it
@@ -192,8 +209,8 @@ class EmojiSignsTests(unittest.TestCase):
         self.assertEqual(broken(lambda t: t["en"]["switch"].pop("steps")), ["en.switch has the names of signs.switch, in the same order"])
         self.assertEqual(broken(lambda t: t["en"].update(extra={"a": "A"})), ["en.extra has no signs.extra"])
         self.assertEqual(broken(lambda t: t["signs"].update(Bad={"a": "🧊 A"})), ["signs.Bad is a lower-case area with at least one name"])
-        self.assertEqual(broken(lambda t: t.update(schema="other")), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds)"])
-        self.assertEqual(emoji_signs.validate([]), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds)"])
+        self.assertEqual(broken(lambda t: t.update(schema="other")), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds, credits)"])
+        self.assertEqual(emoji_signs.validate([]), [f"the document has schema {emoji_signs.SCHEMA!r}, signs and en (and icons, kinds, credits)"])
 
 
 if __name__ == "__main__":
