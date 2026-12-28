@@ -22,7 +22,7 @@
   "ok": true,
   "onto": {
     "path": "taxolib/graph_algorithms.py",
-    "sha256": "736791ef7ae46b333234a38cd436522bda5b56e3ed3084738b52a2651432608a"
+    "sha256": "741f8c03598f4e830434adb5bb70cca489914641a14f4b4d61a01e92428ca2fc"
   },
   "tool": "taxontoy",
   "version": "0.6.0",
