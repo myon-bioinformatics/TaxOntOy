@@ -3785,13 +3785,18 @@ def numeric_search(index, query, *, k=5, weights=None, scales=None, active=None,
 
     Distance parameters are validated once per search, including empty results.
     """
-    from .knowledgegraph import _numeric_values
+    from .knowledgegraph import (_numeric_values, _validate_numeric_dimensions,
+                                 _validate_numeric_ids, _validate_numeric_source)
     if not isinstance(index, dict) or index.get("schema") != "kg-numeric-vectors/1":
         raise ValueError("unsupported numeric vector index schema")
     if expected_source_sha256 is not None and index.get("source_sha256") != expected_source_sha256:
         raise ValueError("numeric vector index source SHA256 mismatch")
     if not isinstance(k, int) or isinstance(k, bool) or k < 1:
         raise ValueError("k must be a positive integer")
+    _validate_numeric_source(index.get("source_sha256"))
+    _validate_numeric_dimensions(index.get("dimensions"))
+    docs = index.get("docs")
+    _validate_numeric_ids(docs)
     dimensions = len(index["dimensions"])
     query = _numeric_values(query, length=dimensions)
     weights = [1.0] * dimensions if weights is None else weights
@@ -3800,5 +3805,5 @@ def numeric_search(index, query, *, k=5, weights=None, scales=None, active=None,
     # Validate once, even when every candidate is excluded.
     params = _numeric_distance_parameters(dimensions, weights, scales, active)
     scored = ((_weighted_rms_values(query, _numeric_values(vector, length=dimensions), *params), key)
-              for key, vector in index["docs"].items() if key not in excluded)
+              for key, vector in docs.items() if key not in excluded)
     return [(key, score) for score, key in heapq.nsmallest(k, scored)]
