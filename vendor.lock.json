@@ -94,11 +94,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
+      "commit": "7e54e4706820ea51c261e76d0cf33007533d257f",
       "source": "templates/agents/TaxOntOy.md",
       "destination": "AGENTS.md",
-      "blob_sha": "753168d4055c7fd359d5783a57657a554fefd463",
-      "sha256": "bfe46300c0ccd1bff9ad48221d58cfca092db14a9ed248d2f42d1ea98d59ebaa"
+      "blob_sha": "3da56545443c74439386d7ad8f2fc0e5ea8702cc",
+      "sha256": "435f21f242fc1d4bd6461d8a937bc539d89a4245e79abda4457cd1deb973b04b"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
