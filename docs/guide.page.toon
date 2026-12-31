@@ -46,8 +46,8 @@ blocks[3]:
                   key: taxontoy/python
                   steps[4]:
                     - id: get
-                      title: 📥 ファイルを置く
-                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/TaxOntOy/main/taxontoy.py"
+                      title: 📥 リポジトリを取得
+                      command: "git clone https://github.com/myon-bioinformatics/TaxOntOy.git\ncd TaxOntOy"
                       needs: 🌐 ネットワーク
                     - id: help
                       title: ❓ ヘルプ
@@ -59,21 +59,15 @@ blocks[3]:
                       run: true
                     - id: coverage
                       title: 🧮 グラフとの対応を数える
-                      command: python -S taxontoy.py coverage otl-relations.toon --graph audit=build/audit.json --format json
+                      command: python -S taxontoy.py coverage otl-relations.toon --graph audit=build/audit.json --graph concepts=build/concepts.json --graph cases=build/cases.json --format json
                       needs: 🧭 build/*.json
               - label: ⚡ uv
                 intro: uv があれば Python の版を気にせず動きます。
                 runbook:
                   key: taxontoy/uv
-                  steps[2]:
-                    - id: get
-                      title: 📥 ファイルを置く
-                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/TaxOntOy/main/taxontoy.py"
-                      needs: 🌐 ネットワーク
-                    - id: help
-                      title: ❓ ヘルプ
-                      command: uv run --no-project python -S taxontoy.py --help
-                      run: true
+                  steps[2]{id,title,command,needs,run}:
+                    get,📥 リポジトリを取得,"git clone https://github.com/myon-bioinformatics/TaxOntOy.git\ncd TaxOntOy",🌐 ネットワーク,false
+                    help,❓ ヘルプ,uv run --no-project python -S taxontoy.py --help,"",true
   - type: section
     title: 🔗 リンク
     blocks[1]:
