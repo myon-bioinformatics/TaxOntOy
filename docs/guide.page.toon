@@ -19,22 +19,23 @@ blocks[3]:
               output,"git clone https://github.com/myon-bioinformatics/TaxOntOy.git\ncd TaxOntOy"
           - type: section
             title: ▶️ 実行
-            blocks[3]:
-              - type: card
-                title: ✅ 分類表を検査
-                text: 形・向き・性質の宣言を確かめます。 まず分類表そのものを確認する段階です。実際のグラフの関係まで分類できたかを調べるときは、次の coverage に対象グラフを渡し、未分類の関係が残っていないかを見ます。
-                blocks[1]{type,text}:
-                  output,$ python -S taxontoy.py validate otl-relations.toon
-              - type: card
-                title: 🧮 グラフとの対応を数える
-                text: 3つの弾のグラフ JSON を渡します。
-                blocks[1]{type,text}:
-                  output,"$ python -S taxontoy.py coverage otl-relations.toon \\\n    --graph audit=build/audit.json \\\n    --graph concepts=build/concepts.json \\\n    --graph cases=build/cases.json \\\n    --format json"
-              - type: card
-                title: ❓ ヘルプ
-                text: サブコマンドの一覧です。
-                blocks[1]{type,text}:
-                  output,$ python -S taxontoy.py --help
+            blocks[1]:
+              - type: gallery
+                label: 実行の例
+                look: wide
+                items[3]:
+                  - title: ✅ 分類表を検査
+                    note: 形・向き・性質の宣言を確かめます。 まず分類表そのものを確認する段階です。実際のグラフの関係まで分類できたかを調べるときは、次の coverage に対象グラフを渡し、未分類の関係が残っていないかを見ます。
+                    blocks[1]{type,text}:
+                      output,$ python -S taxontoy.py validate otl-relations.toon
+                  - title: 🧮 グラフとの対応を数える
+                    note: 3つの弾のグラフ JSON を渡します。
+                    blocks[1]{type,text}:
+                      output,"$ python -S taxontoy.py coverage otl-relations.toon \\\n    --graph audit=build/audit.json \\\n    --graph concepts=build/concepts.json \\\n    --graph cases=build/cases.json \\\n    --format json"
+                  - title: ❓ ヘルプ
+                    note: サブコマンドの一覧です。
+                    blocks[1]{type,text}:
+                      output,$ python -S taxontoy.py --help
       - label: 🔬 検証ガイド
         blocks[1]:
           - type: runbook
