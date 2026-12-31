@@ -91,6 +91,29 @@ class EmojiSignsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     emoji_signs.show(*bad)
 
+    @unittest.skipUnless(importlib.util.find_spec("toon_format"), "the committed TOON table needs the caller's toon_format codec")
+    def test_header_menu_marks_are_distinct_from_generic_more(self):
+        import toon_format
+        table = emoji_signs.table(toon_format.decode)
+        for name, mark, ja, en in (
+            ("header.screen", "⋮", "この画面の操作", "This screen"),
+            ("header.places", "═", "行き先の一覧", "Places"),
+        ):
+            for lang, word in (("ja", ja), ("en", en)):
+                for labels, expected in (("emoji", mark), ("words", word), ("both", f"{mark} {word}")):
+                    with self.subTest(name=name, lang=lang, labels=labels):
+                        shown = emoji_signs.show(name, table, labels, lang)
+                        self.assertEqual(shown, expected)
+                        self.assertEqual(emoji_signs.read(shown, table, "header"), [name])
+                self.assertEqual(emoji_signs.judge(mark, table, "header", word)["verdict"], "same")
+        for old in ("⋯", "🗒️", "⁝"):
+            self.assertEqual(emoji_signs.read(old, table, "header"), [])
+        self.assertEqual(emoji_signs.kind_of("⋯", table)["name"], "kind.more")
+        self.assertNotIn({"kind": "narrower", "source": "kind.more", "target": "header.screen"},
+                         emoji_signs.edges(table))
+        signs = {row["name"]: row["emoji"] for row in emoji_signs.tables(table)["signs"]}
+        self.assertEqual((signs["header.screen"], signs["header.places"]), ("⋮", "═"))
+
     def test_a_shown_text_is_read_back_to_its_name(self):
         for text in ("🪜", "途中式", "steps", " Steps ", "🪜 途中式", "🪜 Steps"):
             self.assertEqual(emoji_signs.read(text, TABLE), ["switch.steps"], text)
