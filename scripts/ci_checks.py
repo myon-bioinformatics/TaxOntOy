@@ -89,6 +89,64 @@ def _compare_or_update(committed: Path, generated: Path, *, update: bool) -> Non
         raise SystemExit(1)
 
 
+REPORT_BUNDLE = "reports.toon"
+REPORT_NAMES = ("coverage.json", "candidates.json", "ranking-audit.json", "ranking-concepts.json", "ranking-cases.json")
+
+
+def _read_report_bundle(root: Path) -> dict:
+    from taxontoy import _json_structure
+
+    source = _json_structure().parse_toon((root / REPORT_BUNDLE).read_bytes())
+    if (not isinstance(source, dict) or set(source) != {"schema", "reports"}
+            or source["schema"] != "taxontoy-reports/1" or not isinstance(source["reports"], dict)
+            or set(source["reports"]) != set(REPORT_NAMES)
+            or not all(isinstance(report, dict) for report in source["reports"].values())):
+        raise ValueError("invalid committed report TOON bundle")
+    return source["reports"]
+
+
+def read_expected_report_bytes(name: str, *, root: Path = ROOT) -> bytes:
+    """Recreate the CLI's canonical UTF-8 JSON from the sole native golden TOON."""
+    from taxontoy import _dump
+
+    if name not in REPORT_NAMES:
+        raise KeyError(name)
+    return _dump(_read_report_bundle(root)[name]).encode("utf-8")
+
+
+def _compare_report(root: Path, name: str, generated: Path, *, reports: dict | None = None) -> None:
+    from taxontoy import _dump
+
+    expected = (_dump(reports[name]).encode("utf-8") if reports is not None
+                else read_expected_report_bytes(name, root=root))
+    actual = generated.read_bytes()
+    if actual != expected:
+        diff = difflib.unified_diff(expected.decode("utf-8").splitlines(keepends=True),
+                                    actual.decode("utf-8").splitlines(keepends=True),
+                                    fromfile=f"{root / REPORT_BUNDLE}#{name}", tofile=str(generated))
+        sys.stdout.writelines(diff)
+        raise SystemExit(1)
+
+
+def _write_report_bundle(root: Path, generated: dict[str, Path]) -> None:
+    from taxontoy import _dump, _json_structure
+
+    if set(generated) != set(REPORT_NAMES):
+        raise ValueError("generated report inventory does not match the TOON bundle")
+    codec = _json_structure()
+    reports, originals = {}, {}
+    for name in REPORT_NAMES:
+        raw = originals[name] = generated[name].read_bytes()
+        reports[name] = codec.parse_json(raw)
+        if not isinstance(reports[name], dict) or _dump(reports[name]).encode("utf-8") != raw:
+            raise ValueError(f"generated report is not canonical JSON: {name}")
+    content = codec.dump_toon({"schema": "taxontoy-reports/1", "reports": reports}).encode("utf-8")
+    restored = codec.parse_toon(content)["reports"]
+    if any(_dump(restored[name]).encode("utf-8") != originals[name] for name in REPORT_NAMES):
+        raise ValueError("TOON report JSON byte round trip failed")
+    (root / REPORT_BUNDLE).write_bytes(content)
+
+
 def _rel(root: Path, path: Path) -> str:
     """Return ``path`` relative to ``root`` when inside it (reports embed input paths verbatim)."""
     try:
@@ -130,24 +188,36 @@ def cmd_regenerate(root: Path, *, update: bool = False, otl_dir: Path | None = N
         with _report_checkout(root, otl_path, "OnTautoLogy") as report_source:
             build_graphs(root, report_source, build_dir)
         pairs: list[tuple[Path, Path]] = []
+        reports: dict[str, Path] = {}
 
-        def run_cli(args: list[str], output: Path, committed: Path) -> None:
+        def run_cli(args: list[str], output: Path, committed: Path | None = None) -> None:
             cli_args.run_command(cli_args.Command([sys.executable, "-S", str(root / "taxontoy.py"), *args, "--format", "json", "--output", _rel(root, output)]),
                  cwd=root, env=env, capture=False, check=True)
-            pairs.append((committed, output))
+            if committed is None:
+                reports[output.name] = output
+            else:
+                pairs.append((committed, output))
 
         common_graphs = [
             "--graph", f"audit={rel / 'audit.json'}",
             "--graph", f"concepts={rel / 'concepts.json'}",
             "--graph", f"cases={rel / 'cases.json'}",
         ]
-        run_cli(["coverage", *common_graphs], build_dir / "coverage.json", root / "coverage.json")
-        run_cli(["candidates", *common_graphs], build_dir / "candidates.json", root / "candidates.json")
+        run_cli(["coverage", *common_graphs], build_dir / "coverage.json")
+        run_cli(["candidates", *common_graphs], build_dir / "candidates.json")
         run_cli(["graph"], build_dir / "repos-graph.json", root / "fixtures/repos/graph.json")
         run_cli(["properties"], build_dir / "repos-properties.json", root / "repos-properties.json")
         for profile in ("audit", "concepts", "cases"):
             run_cli(["rank-unclassified", str(rel / f"{profile}.json"), "--profile", profile],
-                    build_dir / f"ranking-{profile}.json", root / f"ranking-{profile}.json")
+                    build_dir / f"ranking-{profile}.json")
+        if set(reports) != set(REPORT_NAMES):
+            raise ValueError("generated report inventory does not match the TOON bundle")
+        if update:
+            _write_report_bundle(root, reports)
+        else:
+            expected = _read_report_bundle(root)
+            for name, generated in reports.items():
+                _compare_report(root, name, generated, reports=expected)
         for committed, generated in pairs:
             _compare_or_update(committed, generated, update=update)
     finally:
@@ -182,7 +252,7 @@ def cmd_inference(root: Path) -> int:
             "--graph", f"cases={rel / 'cases.json'}",
             "--format", "json", "--output", str(out_cov),
         ]), cwd=root, env=clean_env, capture=False, check=True)
-        _compare_or_update(root / "coverage.json", out_cov, update=False)
+        _compare_report(root, "coverage.json", out_cov)
 
     return 0
 
