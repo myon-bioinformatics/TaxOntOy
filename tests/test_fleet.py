@@ -138,7 +138,8 @@ class RegenerationContractTests(unittest.TestCase):
         self.assertIn('"tautolib/gh_audit.py"), "audit"', script)
         self.assertNotIn("gh_audit/gh_audit.py", script)
         self.assertIn("unified_diff", script)
-        self.assertIn('root / "coverage.json"', script)
+        self.assertIn('_compare_report(root, "coverage.json", out_cov)', script)
+        self.assertIn('REPORT_BUNDLE = "reports.toon"', script)
         inference = script.split("def cmd_inference(", 1)[1].split("\ndef ", 1)[0]
         self.assertNotIn('"-m", "unittest"', inference)
         self.assertEqual(inference.count('sys.executable, "-S"'), 2)
@@ -240,6 +241,42 @@ class RegenerationContractTests(unittest.TestCase):
                     with ci_checks._report_checkout(root, target, "OnTautoLogy"):
                         self.fail("failed fetch accepted")
             self.assertFalse(target.exists())
+
+    def test_native_reports_are_one_bundle_with_exact_json_generation(self):
+        import tempfile
+        import taxontoy
+
+        self.assertFalse([name for name in ci_checks.REPORT_NAMES if (ROOT / name).exists()])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            outputs = {}
+            for index, name in enumerate(ci_checks.REPORT_NAMES):
+                path = root / name
+                path.write_bytes(taxontoy._dump({"ordinal": index, "label": "日本語"}).encode("utf-8"))
+                outputs[name] = path
+            ci_checks._write_report_bundle(root, outputs)
+            bundle = root / ci_checks.REPORT_BUNDLE
+            raw = bundle.read_bytes()
+            for name, path in outputs.items():
+                self.assertEqual(ci_checks.read_expected_report_bytes(name, root=root), path.read_bytes())
+                ci_checks._compare_report(root, name, path)
+            with self.assertRaises(KeyError):
+                ci_checks.read_expected_report_bytes("extra.json", root=root)
+            with self.assertRaises(ValueError):
+                ci_checks._write_report_bundle(root, {"coverage.json": outputs["coverage.json"]})
+            self.assertEqual(bundle.read_bytes(), raw)
+            path = outputs["coverage.json"]
+            path.write_bytes(path.read_bytes() + b" ")
+            with self.assertRaises(SystemExit):
+                ci_checks._compare_report(root, "coverage.json", path)
+            with self.assertRaises(ValueError):
+                ci_checks._write_report_bundle(root, outputs)
+            self.assertEqual(bundle.read_bytes(), raw)
+            parsed = taxontoy._json_structure().parse_toon(raw)
+            parsed["reports"].pop("coverage.json")
+            bundle.write_bytes(taxontoy._json_structure().dump_toon(parsed).encode())
+            with self.assertRaises(ValueError):
+                ci_checks.read_expected_report_bytes("candidates.json", root=root)
 
     def test_compare_or_update_fails_on_drift_and_updates_when_enabled(self):
         import tempfile

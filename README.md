@@ -168,7 +168,7 @@ uv run --no-project python -S -m unittest discover -s tests -v
 
 ## 固定したグラフとの差分
 
-`coverage.json`、`candidates.json`、`ranking-audit.json`、`ranking-concepts.json`、`ranking-cases.json` は、`pyproject.toml` の `[tool.taxontoy.reports]` に固定した OnTautoLogy のコミットと、`taxolib/` にある ONTO の写し（`coverage.json` がその sha256 を記録）から再生成する報告です。通常 CI と follow-main は同じ宣言を読み、取得した checkout の SHA と作業ツリーを確認します。報告入力の固定 SHA は自動追従の対象ではありません。`fixtures/repos/graph.json` と `repos-properties.json` は、上の実データから作ったリポジトリ関係のグラフと、性質の検査です。CI は同じ手順で作り直し、差分があれば失敗します。推移の成立と、宣言した非循環をグラフ上で証明することはここではありません。閉路の列挙は ONTO、サンプルのノード列は TopOntoLogy に残します。
+[`reports.toon`](reports.toon) は、従来の `coverage.json`・`candidates.json`・`ranking-audit.json`・`ranking-concepts.json`・`ranking-cases.json` の5報告を1原本にまとめたTOONです。CLIのJSON出力は従来と同じであり、CIはTOONから既存の正規JSONを復元して実際の再生成と全バイトを照合します。旧個別JSONは[固定版](https://github.com/myon-bioinformatics/TaxOntOy/tree/257135dae1b0ee80ddfc6358344e58ba690ac074)で参照できます。5報告は、`pyproject.toml` の `[tool.taxontoy.reports]` に固定した OnTautoLogy のコミットと、`taxolib/` にある ONTO の写し（`coverage.json` がその sha256 を記録）から再生成する報告です。通常 CI と follow-main は同じ宣言を読み、取得した checkout の SHA と作業ツリーを確認します。報告入力の固定 SHA は自動追従の対象ではありません。`fixtures/repos/graph.json` と `repos-properties.json` は、上の実データから作ったリポジトリ関係のグラフと、性質の検査です。CI は同じ手順で作り直し、差分があれば失敗します。推移の成立と、宣言した非循環をグラフ上で証明することはここではありません。閉路の列挙は ONTO、サンプルのノード列は TopOntoLogy に残します。
 
 Python 3.12 以降です（✅ 3.12 は SHA 照合で確認済み ／ 🧪 実装とテストは最新の 3.x ／ ⭐ 推奨: 最新の 3.x）。依存パッケージはありません。`since` は ASCII の `YYYY-MM-DD` だけです。テストは次です。テスト自身が行の実行を数えるため、プロセス内にトレーサを置きます。別のカバレッジ計測を同じプロセスに重ねると、プロセス内の行が数え漏れます。通常 CI は native JUnit を生成する全テストを一度だけ実行し、環境変数を除いた `python -S` の実 CLI で推論・出力の一致を確認します。定期 follow-main と手動の unittest は維持します。
 

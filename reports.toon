@@ -1,0 +1,401 @@
+schema: taxontoy-reports/1
+reports:
+  coverage.json:
+    command: coverage
+    errors: []
+    inputs[4]{path,sha256}:
+      build/audit.json,ac8f304a694b0eb456497860d23caf809bfc2c48281fd19bc941a2fe91f22a3b
+      build/cases.json,c49a743e556ed6cf813c7b1c0d2ffd3dd81e4074e8e06646bdbd1571582ff155
+      build/concepts.json,9029f331c46195d8ca903510b6a2f3753e558c041dcc8b213ef30f06fc731276
+      otl-relations.toon,e1b28dbeafd306e284f5498acb4d24d082a4f5867ae28b53082a9d330e813ea9
+    ok: true
+    onto:
+      path: taxolib/graph_algorithms.py
+      sha256: f41f91ad9cc2ced6cf0383235fcb46729a6305e4a39fea5b54a38f2daea26ba5
+    tool: taxontoy
+    version: 0.6.0
+    waves:
+      audit:
+        alias_candidates[2]:
+          - detection: inverse-pair
+            folded: false
+            relations[2]: blocks,dependsOn
+          - detection: inverse-pair
+            folded: false
+            relations[2]: has_status,observes
+        class_edges:
+          dependency: 13
+          overlap: 25
+        edge_weight:
+          classified: 38
+          classified_ratio:
+            denominator: 1726
+            numerator: 38
+          excluded: 1688
+          total: 1726
+          unclassified: 0
+        excluded_edges:
+          belongsTo: 691
+          blocks: 13
+          changesFile: 564
+          derived_from: 14
+          hasBase: 14
+          hasHead: 14
+          hasMain: 14
+          hasRun: 209
+          has_status: 14
+          integrates_into: 14
+          missingFromMain: 6
+          observes: 14
+          runsAt: 93
+          targetsBranch: 14
+        names:
+          classified[2]: dependsOn,duplicates
+          excluded[14]: belongsTo,blocks,changesFile,derived_from,hasBase,hasHead,hasMain,hasRun,has_status,integrates_into,missingFromMain,observes,runsAt,targetsBranch
+          stale: []
+          unclassified: []
+        partition:
+          classified: 2
+          excluded: 14
+          holds: true
+          stale: 0
+          total: 16
+          unclassified: 0
+        relations[2:]{acyclic,class,cycle_samples,direction,edges,symmetric}:
+          dependsOn: true,dependency,0,forward,13,false
+          duplicates: true,overlap,0,undirected,25,false
+        types:
+          relations:
+            belongsTo:
+              actual[5]{edges,source,target}:
+                93,ActionsRun,Repository
+                9,Branch,Repository
+                32,Commit,Repository
+                542,File,Repository
+                15,PullRequest,Repository
+              declared:
+                domain[5]: ActionsRun,Branch,Commit,File,PullRequest
+                range[1]: Repository
+              gap:
+                actual_only: []
+                declared_only: []
+        unclassified_edges:
+      cases:
+        alias_candidates: []
+        class_edges:
+          affirmation: 3
+          hypothesis: 3
+          "judgment-record": 3
+          "unknown-element": 1
+        edge_weight:
+          classified: 10
+          classified_ratio:
+            denominator: 10
+            numerator: 10
+          excluded: 0
+          total: 10
+          unclassified: 0
+        excluded_edges:
+        names:
+          classified[4]: candidate,holds true,judgment,to_model
+          excluded: []
+          stale: []
+          unclassified: []
+        partition:
+          classified: 4
+          excluded: 0
+          holds: true
+          stale: 0
+          total: 4
+          unclassified: 0
+        relations[4:]{acyclic,class,cycle_samples,direction,edges,symmetric}:
+          candidate: true,hypothesis,0,forward,3,false
+          "holds true": true,affirmation,0,forward,3,false
+          judgment: true,judgment-record,0,forward,3,false
+          to_model: true,unknown-element,0,forward,1,false
+        unclassified_edges:
+      concepts:
+        alias_candidates: []
+        class_edges:
+          hierarchy: 29
+          similarity: 62
+        edge_weight:
+          classified: 91
+          classified_ratio:
+            denominator: 826
+            numerator: 91
+          excluded: 735
+          total: 826
+          unclassified: 0
+        excluded_edges:
+          derived_from: 43
+          differentiaElement: 43
+          genusElement: 114
+          hasElement: 408
+          hasName: 84
+          observes: 43
+        names:
+          classified[2]: narrower,similarTo
+          excluded[6]: derived_from,differentiaElement,genusElement,hasElement,hasName,observes
+          stale: []
+          unclassified: []
+        partition:
+          classified: 2
+          excluded: 6
+          holds: true
+          stale: 0
+          total: 8
+          unclassified: 0
+        relations[2:]{acyclic,class,cycle_samples,direction,edges,symmetric}:
+          narrower: true,hierarchy,0,forward,29,false
+          similarTo: false,similarity,5,mutual,62,true
+        unclassified_edges:
+  candidates.json:
+    command: candidates
+    errors: []
+    inputs[4]{path,sha256}:
+      build/audit.json,ac8f304a694b0eb456497860d23caf809bfc2c48281fd19bc941a2fe91f22a3b
+      build/cases.json,c49a743e556ed6cf813c7b1c0d2ffd3dd81e4074e8e06646bdbd1571582ff155
+      build/concepts.json,9029f331c46195d8ca903510b6a2f3753e558c041dcc8b213ef30f06fc731276
+      otl-relations.toon,e1b28dbeafd306e284f5498acb4d24d082a4f5867ae28b53082a9d330e813ea9
+    ok: true
+    tool: taxontoy
+    version: 0.6.0
+    waves:
+      audit:
+        candidates[3]:
+          - declared: true
+            detection: inverse-pair
+            folded: false
+            relations[2]: blocks,dependsOn
+          - declared: false
+            detection: inverse-pair
+            folded: false
+            relations[2]: has_status,observes
+          - declared: false
+            detection: polysemy
+            folded: false
+            patterns[5]{edges,source,target}:
+              93,ActionsRun,Repository
+              9,Branch,Repository
+              32,Commit,Repository
+              542,File,Repository
+              15,PullRequest,Repository
+            relations[1]: belongsTo
+        notes: []
+      cases:
+        candidates: []
+        notes[1]: "polysemy: skipped; nodes have no type"
+      concepts:
+        candidates[1]:
+          - declared: true
+            detection: symmetric
+            folded: false
+            relations[1]: similarTo
+        notes: []
+  "ranking-audit.json":
+    command: rank-unclassified
+    counts:
+      classified: 38
+      edges: 1726
+      excluded: 1688
+      nameless: 0
+      unclassified: 0
+    errors: []
+    inputs[2]{path,sha256}:
+      build/audit.json,ac8f304a694b0eb456497860d23caf809bfc2c48281fd19bc941a2fe91f22a3b
+      otl-relations.toon,e1b28dbeafd306e284f5498acb4d24d082a4f5867ae28b53082a9d330e813ea9
+    nameless:
+      edges: 0
+    ok: true
+    profile: audit
+    ranking[14]:
+      - alias_candidates: []
+        edges: 691
+        elsewhere: null
+        folded: false
+        rank: 1
+        relation: belongsTo
+        status: excluded
+      - alias_candidates: []
+        edges: 564
+        elsewhere: null
+        folded: false
+        rank: 2
+        relation: changesFile
+        status: excluded
+      - alias_candidates: []
+        edges: 209
+        elsewhere: null
+        folded: false
+        rank: 3
+        relation: hasRun
+        status: excluded
+      - alias_candidates: []
+        edges: 93
+        elsewhere: null
+        folded: false
+        rank: 4
+        relation: runsAt
+        status: excluded
+      - alias_candidates: []
+        edges: 14
+        elsewhere: null
+        folded: false
+        rank: 5
+        relation: derived_from
+        status: excluded
+      - alias_candidates: []
+        edges: 14
+        elsewhere: null
+        folded: false
+        rank: 6
+        relation: hasBase
+        status: excluded
+      - alias_candidates: []
+        edges: 14
+        elsewhere: null
+        folded: false
+        rank: 7
+        relation: hasHead
+        status: excluded
+      - alias_candidates: []
+        edges: 14
+        elsewhere: null
+        folded: false
+        rank: 8
+        relation: hasMain
+        status: excluded
+      - alias_candidates[1]:
+          - detection: inverse-pair
+            folded: false
+            relations[2]: has_status,observes
+        edges: 14
+        elsewhere: null
+        folded: false
+        rank: 9
+        relation: has_status
+        status: excluded
+      - alias_candidates: []
+        edges: 14
+        elsewhere: null
+        folded: false
+        rank: 10
+        relation: integrates_into
+        status: excluded
+      - alias_candidates[1]:
+          - detection: inverse-pair
+            folded: false
+            relations[2]: has_status,observes
+        edges: 14
+        elsewhere: null
+        folded: false
+        rank: 11
+        relation: observes
+        status: excluded
+      - alias_candidates: []
+        edges: 14
+        elsewhere: null
+        folded: false
+        rank: 12
+        relation: targetsBranch
+        status: excluded
+      - alias_candidates[1]:
+          - detection: inverse-pair
+            folded: false
+            relations[2]: blocks,dependsOn
+        edges: 13
+        elsewhere: null
+        folded: false
+        rank: 13
+        relation: blocks
+        status: excluded
+      - alias_candidates: []
+        edges: 6
+        elsewhere: null
+        folded: false
+        rank: 14
+        relation: missingFromMain
+        status: excluded
+    tool: taxontoy
+    version: 0.6.0
+  "ranking-concepts.json":
+    command: rank-unclassified
+    counts:
+      classified: 91
+      edges: 826
+      excluded: 735
+      nameless: 0
+      unclassified: 0
+    errors: []
+    inputs[2]{path,sha256}:
+      build/concepts.json,9029f331c46195d8ca903510b6a2f3753e558c041dcc8b213ef30f06fc731276
+      otl-relations.toon,e1b28dbeafd306e284f5498acb4d24d082a4f5867ae28b53082a9d330e813ea9
+    nameless:
+      edges: 0
+    ok: true
+    profile: concepts
+    ranking[6]:
+      - alias_candidates: []
+        edges: 408
+        elsewhere: null
+        folded: false
+        rank: 1
+        relation: hasElement
+        status: excluded
+      - alias_candidates: []
+        edges: 114
+        elsewhere: null
+        folded: false
+        rank: 2
+        relation: genusElement
+        status: excluded
+      - alias_candidates: []
+        edges: 84
+        elsewhere: null
+        folded: false
+        rank: 3
+        relation: hasName
+        status: excluded
+      - alias_candidates: []
+        edges: 43
+        elsewhere: null
+        folded: false
+        rank: 4
+        relation: derived_from
+        status: excluded
+      - alias_candidates: []
+        edges: 43
+        elsewhere: null
+        folded: false
+        rank: 5
+        relation: differentiaElement
+        status: excluded
+      - alias_candidates: []
+        edges: 43
+        elsewhere: null
+        folded: false
+        rank: 6
+        relation: observes
+        status: excluded
+    tool: taxontoy
+    version: 0.6.0
+  "ranking-cases.json":
+    command: rank-unclassified
+    counts:
+      classified: 10
+      edges: 10
+      excluded: 0
+      nameless: 0
+      unclassified: 0
+    errors: []
+    inputs[2]{path,sha256}:
+      build/cases.json,c49a743e556ed6cf813c7b1c0d2ffd3dd81e4074e8e06646bdbd1571582ff155
+      otl-relations.toon,e1b28dbeafd306e284f5498acb4d24d082a4f5867ae28b53082a9d330e813ea9
+    nameless:
+      edges: 0
+    ok: true
+    profile: cases
+    ranking: []
+    tool: taxontoy
+    version: 0.6.0

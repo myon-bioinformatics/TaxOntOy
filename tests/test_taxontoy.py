@@ -24,6 +24,7 @@ from branch_trace import blocks, executable_lines, identity, read_trace, static_
 
 import taxontoy
 
+report_fixtures = branchcov.cli_args.load_vendored("taxontoy_ci_checks", ROOT / "scripts/ci_checks.py")
 ONTO_COPY = "taxolib/graph_algorithms.py"
 
 
@@ -394,14 +395,14 @@ class CoverageTests(unittest.TestCase):
 
 class CommittedReportTests(unittest.TestCase):
     def test_committed_coverage_is_closed(self):
-        path = ROOT / "coverage.json"
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        raw = report_fixtures.read_expected_report_bytes("coverage.json")
+        payload = json.loads(raw)
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["errors"], [])
         self.assertEqual(payload["version"], taxontoy.__version__)
         self.assertEqual(
-            path.read_text(encoding="utf-8"),
-            json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            raw,
+            (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"),
         )
         counts = {
             "audit": {"dependency": 13, "overlap": 25},
@@ -451,14 +452,14 @@ class CommittedReportTests(unittest.TestCase):
         self.assertEqual(payload["onto"], {"path": ONTO_COPY, "sha256": hashlib.sha256((ROOT / ONTO_COPY).read_bytes()).hexdigest()})
 
     def test_committed_candidates_match_declared_properties(self):
-        path = ROOT / "candidates.json"
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        raw = report_fixtures.read_expected_report_bytes("candidates.json")
+        payload = json.loads(raw)
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["errors"], [])
         self.assertEqual(payload["version"], taxontoy.__version__)
         self.assertEqual(
-            path.read_text(encoding="utf-8"),
-            json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            raw,
+            (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"),
         )
         audit = payload["waves"]["audit"]["candidates"]
         retired = {"depends_on", "overlapsWith", "targets", "updates"}
@@ -1724,18 +1725,18 @@ class RankUnclassifiedTests(unittest.TestCase):
 
 class CommittedRankingTests(unittest.TestCase):
     def _report(self, profile):
-        path = ROOT / f"ranking-{profile}.json"
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        raw = report_fixtures.read_expected_report_bytes(f"ranking-{profile}.json")
+        payload = json.loads(raw)
         self.assertEqual(
-            path.read_text(encoding="utf-8"),
-            json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            raw,
+            (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"),
         )
         self.assertEqual(payload["command"], "rank-unclassified")
         self.assertEqual(payload["version"], taxontoy.__version__)
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["errors"], [])
         self.assertEqual(payload["profile"], profile)
-        coverage = json.loads((ROOT / "coverage.json").read_text(encoding="utf-8"))
+        coverage = json.loads(report_fixtures.read_expected_report_bytes("coverage.json"))
         graph = f"build/{profile}.json"
         self.assertEqual(
             next(item for item in payload["inputs"] if item["path"] == graph),
