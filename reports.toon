@@ -399,3 +399,22 @@ reports:
     ranking: []
     tool: taxontoy
     version: 0.6.0
+  "repos-properties.json":
+    command: properties
+    counts:
+      consumes: 16
+      subtree: 6
+      vendor: 25
+      "workflow-pin": 12
+    double_distribution:
+      count: 0
+      pairs: []
+    errors: []
+    inputs[2]{path,sha256}:
+      fixtures/repos/graph.json,d25662a9b9e1cf6a7151037f20262d6e84c9a12ce89914e531dabc5c22006861
+      otl-relations.toon,e1b28dbeafd306e284f5498acb4d24d082a4f5867ae28b53082a9d330e813ea9
+    ok: true
+    skipped: 0
+    tool: taxontoy
+    version: 0.6.0
+    violations: []
