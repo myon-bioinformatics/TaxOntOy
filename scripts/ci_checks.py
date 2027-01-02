@@ -90,7 +90,7 @@ def _compare_or_update(committed: Path, generated: Path, *, update: bool) -> Non
 
 
 REPORT_BUNDLE = "reports.toon"
-REPORT_NAMES = ("coverage.json", "candidates.json", "ranking-audit.json", "ranking-concepts.json", "ranking-cases.json")
+REPORT_NAMES = ("coverage.json", "candidates.json", "ranking-audit.json", "ranking-concepts.json", "ranking-cases.json", "repos-properties.json")
 
 
 def _read_report_bundle(root: Path) -> dict:
@@ -206,7 +206,7 @@ def cmd_regenerate(root: Path, *, update: bool = False, otl_dir: Path | None = N
         run_cli(["coverage", *common_graphs], build_dir / "coverage.json")
         run_cli(["candidates", *common_graphs], build_dir / "candidates.json")
         run_cli(["graph"], build_dir / "repos-graph.json", root / "fixtures/repos/graph.json")
-        run_cli(["properties"], build_dir / "repos-properties.json", root / "repos-properties.json")
+        run_cli(["properties"], build_dir / "repos-properties.json")
         for profile in ("audit", "concepts", "cases"):
             run_cli(["rank-unclassified", str(rel / f"{profile}.json"), "--profile", profile],
                     build_dir / f"ranking-{profile}.json")

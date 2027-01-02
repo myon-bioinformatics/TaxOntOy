@@ -1965,9 +1965,9 @@ def _write_manifest(directory, sources, name="manifest.toon"):
 class RepoRelationTests(unittest.TestCase):
     def test_checked_in_graph_has_no_double_distribution(self):
         graph_path = ROOT / "fixtures" / "repos" / "graph.json"
-        report_path = ROOT / "repos-properties.json"
+        report_bytes = report_fixtures.read_expected_report_bytes("repos-properties.json")
         graph = json.loads(graph_path.read_text(encoding="utf-8"))
-        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report = json.loads(report_bytes)
         self.assertEqual(
             graph_path.read_text(encoding="utf-8"),
             json.dumps(graph, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
@@ -1979,7 +1979,7 @@ class RepoRelationTests(unittest.TestCase):
         )
         self.assertEqual(recorded, graph_sha)
         self.assertEqual(
-            report_path.read_text(encoding="utf-8"),
+            report_bytes.decode("utf-8"),
             json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         )
         self.assertEqual(report["command"], "properties")
@@ -2054,6 +2054,7 @@ class RepoRelationTests(unittest.TestCase):
             "properties", "otl-relations.toon", "--graph", "fixtures/repos/graph.json", "--format", "json",
         ])
         self.assertEqual(checked_json.returncode, 0, checked_json.stderr + checked_json.stdout)
+        self.assertEqual(checked_json.stdout.encode("utf-8"), report_bytes)
         live = json.loads(checked_json.stdout)
         live_sha = next(
             item["sha256"] for item in live["inputs"] if item["path"] == "fixtures/repos/graph.json"
